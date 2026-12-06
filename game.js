@@ -213,14 +213,23 @@ function buildRoom(kind, info) {
       if (blocked) { const b = barsMesh(3, 4); b.position.set(dx, 0, ZN + 0.05); grp.add(b); }
     });
   } else if (kind === 'golden') {
-    const door = doorMesh('★ ZIEL ★', '#fff', CANV.gold);
+    const door = doorMesh('ZIEL', '#fff', CANV.gold);
     door.position.set(0, 0, -7);
     grp.add(door);
     grp.userData.doors[0] = door;
   }
   // Rücktür im Süden: dunkle Öffnung, ggf. Gitter
   grp.add(plane(3, 4, MAT.dark, 0, 2, 7.5, Math.PI));
-  if (kind === 'monster' && info.locked) { const b = barsMesh(3, 2.2); b.position.set(0, 0, ZS + 0.1); grp.add(b); grp.userData.backBars = b; }
+  if (kind === 'monster') {
+    const nextDoor = doorMesh('WEITER', '#fff');
+    nextDoor.position.set(0, 0, 7);
+    nextDoor.rotation.y = Math.PI;
+    nextDoor.visible = false;
+    grp.add(nextDoor);
+    grp.userData.doors[0] = nextDoor;
+    grp.userData.nextDoor = nextDoor;
+    if (info.locked) { const b = barsMesh(3, 2.2); b.position.set(0, 0, ZS + 0.1); grp.add(b); grp.userData.backBars = b; }
+  }
   // Fackeln
   for (const z of [-3, 3]) for (const [x, s] of [[-8.4, 1], [8.4, -1]]) { const [t, l] = torch(x, z, s); grp.add(t, l); }
   scene.add(grp); roomGroup = grp;
@@ -274,10 +283,8 @@ let doorOpening = null;
 const keys = {};
 let target = null;
 let toastT = 0;
-let cameraYaw = 0;
 let cameraPitch = 0.42;
 let pointerStart = null;
-let cameraDragging = false;
 
 function setPrompt(t) { $('prompt').textContent = t; }
 function toast(text, color, t = 1.6) { const el = $('toast'); el.textContent = text; el.style.color = color; el.classList.remove('hidden'); toastT = t; }
@@ -300,7 +307,6 @@ function startGame(dir, count) {
   newQuestion(); showQuestionRoom();
   mode = 'room';
   Object.assign(player, { x: 0, z: 5, fx: 0, fz: -1, swing: 0 });
-  cameraYaw = 0;
   cameraPitch = 0.42;
   target = null;
   $('menu').classList.add('hidden'); $('end').classList.add('hidden');
@@ -316,6 +322,7 @@ function enterDoor(i) {
 function openDoor(i, onOpen) {
   const door = roomGroup && roomGroup.userData.doors && roomGroup.userData.doors[i];
   if (!door) return onOpen();
+  cameraPitch = 0.35;
   doorOpening = { door, progress: 0, onOpen };
   SFX.door();
 }
@@ -340,9 +347,15 @@ function enterDoorAfterOpening(i) {
   }
 }
 function leaveMonsterRoom() {
-  fade(); SFX.door(); clearMonsters(); G.monsters = [];
-  mode = 'room'; showQuestionRoom();
-  Object.assign(player, { x: DOORS[G.wrongDoor], z: ZN + 1.2, fx: 0, fz: 1 }); target = null;
+  if (doorOpening) return;
+  openDoor(0, enterNextRoom);
+}
+function enterNextRoom() {
+  fade(); clearMonsters(); G.monsters = [];
+  G.idx++;
+  newQuestion(); showQuestionRoom();
+  Object.assign(player, { x: 0, z: 5.5, fx: 0, fz: -1 }); target = null;
+  toast(G.idx >= G.total ? 'Die goldene Tür wartet!' : 'Neue Frage!', '#7f7', 1);
 }
 function win() {
   SFX.win(); mode = 'won';
@@ -372,10 +385,9 @@ function update(dt) {
 
   const forwardInput = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
   const rightInput = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
-  const forwardX = Math.sin(cameraYaw), forwardZ = -Math.cos(cameraYaw);
-  const rightX = Math.cos(cameraYaw), rightZ = Math.sin(cameraYaw);
-  let mx = rightInput * rightX + forwardInput * forwardX;
-  let mz = rightInput * rightZ + forwardInput * forwardZ;
+  // Die Türen liegen immer im Norden; die Kamera bleibt ihnen gegenüber im Süden.
+  let mx = rightInput;
+  let mz = -forwardInput;
   if (mx || mz) target = null;
   else if (target) {
     const dx = target.x - player.x, dz = target.z - player.z, d = Math.hypot(dx, dz);
@@ -459,6 +471,8 @@ function swing() {
       SFX.unlock(); toast('Tür offen – zurück nach unten!', '#ffd84a');
       setPrompt('✔ Alle besiegt – zurück durch die Tür hinter dir!');
       const b = roomGroup.userData.backBars; if (b) roomGroup.remove(b);
+      const nextDoor = roomGroup.userData.nextDoor;
+      if (nextDoor) nextDoor.visible = true;
     } else setPrompt(`⚔ Noch ${left} Monster!`);
   }
 }
@@ -495,14 +509,15 @@ function render(dt) {
   // Fackeln flackern
   if (roomGroup) roomGroup.children.forEach(o => { if (o.isPointLight) o.intensity = 0.7 + Math.random() * 0.25; });
 
-  // Minecraft-artige Third-Person-Kamera: frei drehbar um den Ritter.
-  const distance = 8.5;
+  // Minecraft-artige Third-Person-Kamera: immer südlich gegenüber den Türen.
+  const distance = doorOpening ? 7.5 : 8.5;
   const horizontal = Math.cos(cameraPitch) * distance;
-  const cx = player.x + Math.sin(cameraYaw) * horizontal;
-  const cz = player.z + Math.cos(cameraYaw) * horizontal;
-  const cy = 1.5 + Math.sin(cameraPitch) * distance;
+  const focus = doorOpening ? doorOpening.door.position : player;
+  const cx = focus.x;
+  const cz = focus.z + horizontal;
+  const cy = (doorOpening ? 2.5 : 1.5) + Math.sin(cameraPitch) * distance;
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
-  camera.lookAt(player.x, 1.25, player.z);
+  camera.lookAt(focus.x, doorOpening ? 2.5 : 1.25, focus.z);
   renderer.render(scene, camera);
 }
 
@@ -532,7 +547,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-// Maus/Touch: ziehen dreht die Kamera, ein kurzer Klick setzt ein Laufziel.
+// Maus/Touch: kurzer Klick setzt ein Laufziel.
 const ray = new THREE.Raycaster(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function floorPoint(e) {
   const r = renderer.domElement.getBoundingClientRect();
@@ -544,23 +559,19 @@ let pointerDown = false;
 renderer.domElement.addEventListener('pointerdown', e => {
   if (mode !== 'room' && mode !== 'monster') return;
   pointerDown = true;
-  cameraDragging = false;
-  pointerStart = { x: e.clientX, y: e.clientY, event: e };
+  pointerStart = { x: e.clientX, y: e.clientY, event: e, moved: false };
   renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener('pointermove', e => {
   if (!pointerDown || !pointerStart) return;
   const dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y;
-  if (!cameraDragging && Math.hypot(dx, dy) < 6) return;
-  cameraDragging = true;
-  cameraYaw -= (e.movementX || dx) * 0.008;
-  cameraPitch = Math.max(-0.15, Math.min(1.05, cameraPitch - (e.movementY || dy) * 0.006));
-  pointerStart.x = e.clientX;
-  pointerStart.y = e.clientY;
-  target = null;
+  if (Math.hypot(dx, dy) >= 6) {
+    pointerStart.moved = true;
+    target = floorPoint(e);
+  }
 });
 renderer.domElement.addEventListener('pointerup', () => {
-  if (pointerDown && !cameraDragging && pointerStart) {
+  if (pointerDown && pointerStart && !pointerStart.moved) {
     const p = floorPoint(pointerStart.event);
     if (p) {
       const near = mode === 'monster' && G.monsters.some(m => !m.dying && Math.hypot(m.x - p.x, m.z - p.z) < 1.2 && Math.hypot(m.x - player.x, m.z - player.z) < 2.6);
@@ -571,7 +582,6 @@ renderer.domElement.addEventListener('pointerup', () => {
     }
   }
   pointerDown = false;
-  cameraDragging = false;
   pointerStart = null;
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());

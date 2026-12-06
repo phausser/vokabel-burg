@@ -20,12 +20,12 @@ Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Origi
 - Die 3 falschen Antworten sind zufällige andere Vokabeln aus der Liste, ohne Dubletten.
 - Unten ist die Tür, durch die man gekommen ist. Sie bleibt offen (nur Deko).
 - **Richtige Tür** → neuer Raum mit der nächsten Vokabel.
-- **Falsche Tür** → Monster-Raum. Danach ist diese Tür vergittert, man kann sie nicht nochmal nehmen.
+- **Falsche Tür** → Monster-Raum. Danach ist der Rückweg versperrt; nach dem Kampf öffnet sich eine neue Tür zum nächsten Raum.
 
 ## Monster-Raum
 - Beim k-ten Fehler der Runde erscheinen **k Monster** (1, 2, 3 …).
 - Die Monster sind harmlos, laufen aber weg und schlagen Haken. Ein Schwerthieb besiegt eins.
-- Die Rücktür ist vergittert, bis alle Monster besiegt sind. Dann geht's zurück in denselben Frage-Raum, unter die falsche Tür.
+- Die Tür zum nächsten Raum ist vergittert, bis alle Monster besiegt sind. Die falsche Frage bleibt hinter dem Spieler zurück.
 
 ## Ziel
 - Nach der letzten richtigen Antwort kommt ein Raum mit der **goldenen Tür**. Wer hindurchgeht, stoppt die Uhr.
@@ -41,4 +41,4 @@ Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Origi
 
 ## Technik
 - HTML + JavaScript, einzige Dependency: Three.js 0.149 (klassischer Build per CDN). Kein Build. `index.html` lässt sich direkt öffnen (braucht beim Laden Internet für Three.js).
-- Die Vokabel steht zusätzlich gut lesbar als Leiste über dem 3D-Bild.
+- Die Vokabel steht auf einem Schild oberhalb der Türen.
