@@ -5,7 +5,7 @@
   "description": "Vokabel-Lernspiel im 3D-Klötzchen-Stil",
   "scripts": {
     "lint": "eslint .",
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

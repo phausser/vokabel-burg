@@ -1,18 +1,16 @@
 # PLAN
 
 ## Dateien
-- `index.html` – Canvas, HUD, Menü- und Ende-Overlay, CSS. Lädt `vocabulary-access-3.js` und dann `game.js`.
-- `game.js` – die ganze Spiellogik.
-- `vocabulary-access-3.js` – bleibt unverändert, wird gelesen.
+- `index.html`: Layout, HUD, Vokabel-Leiste, Menü- und Ende-Overlay. Lädt Three.js (CDN, 0.149), `vocabulary-access-3.js`, `logic.js`, `game.js`.
+- `logic.js`: reine Logik ohne DOM (Vokabeln parsen, Fragen bauen, Türanzahl-Optionen, Zeitformat). Läuft im Browser und in Node.
+- `game.js`: 3D-Szene, Ritter, Monster, Eingabe, Sound, Spielablauf.
+- `vocabulary-access-3.js`: die Vokabelliste, frei editierbar.
+- `test/`: node:test-Tests. `eslint.config.js`: Lint-Regeln.
 
-## Schritte
-1. Vokabeln parsen (Paare) und validieren. Optionen für die Anzahl berechnen.
-2. Menü: Richtung + Anzahl wählen, Bestzeit anzeigen (`localStorage` key `vokabelburg-best-<dir>-<count>`).
-3. Spielzustand: `order`, `idx`, `errors`, `startTime`, `room` (Frage, Antworten, richtiger Index, vergitterte Türen), `monsters`.
-4. Raum-Geometrie: Canvas 960×720, Schild oben, 4 Türen in der Nordwand, Rücktür im Süden.
-5. Spieler: Bewegung, Wand-Kollision, Türen auslösen, Schwerthieb (Reichweite + Richtungskegel).
-6. Monster: fliehen vor dem Spieler, Zufalls-Haken, kurze Sprints. Hit = Tod mit Partikeln.
-7. Raumwechsel: richtig → nächster Raum bzw. goldene Tür; falsch → Monster-Raum → zurück.
-8. Grafik: vorgerenderte Pixel-Texturen (Stein, Holzboden, Bruchstein, Tür) mit Seed-Zufall. Ritter und Monster aus Rechtecken.
-9. Sound: Oszillator- und Noise-Helfer.
-10. Ende-Screen, Rekord speichern, Esc/M, Touch-Steuerung.
+## Aufbau game.js
+1. Pixel-Texturen (16×16, seeded) → Three.js-Materialien mit NearestFilter.
+2. `buildRoom(kind)`: Raum aus InstancedMesh-Blöcken. Je nach Typ (`question`, `golden`, `monster`) Türöffnungen, beschriftete Türen (Canvas-Textur), Schild, Gitter, Fackeln.
+3. Ritter und Monster aus Boxen, Animation über Rotation der Gliedmaßen.
+4. Spielablauf: richtig → nächster Raum; falsch → Monster-Raum (k-ter Fehler = k Monster) → zurück; goldene Tür → Zeit stoppen, Rekord in `localStorage`.
+5. Kamera folgt schräg von hinten. Eingabe über Tastatur oder Tippen (Raycast auf den Boden).
+6. Sound: WebAudio-Oszillatoren und Rauschen.
