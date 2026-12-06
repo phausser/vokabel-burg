@@ -30,12 +30,55 @@
     return [...opts.map(k => ({ n: k, label: String(k) })), { n, label: `ALLE (${n})` }];
   }
 
+  function normalizeAnswer(value) {
+    return String(value).toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function editSimilarity(a, b) {
+    let previous = Array.from({ length: a.length + 1 }, (_, i) => i);
+    for (let y = 1; y <= b.length; y++) {
+      const current = [y];
+      for (let x = 1; x <= a.length; x++) {
+        current[x] = Math.min(
+          current[x - 1] + 1,
+          previous[x] + 1,
+          previous[x - 1] + (a[x - 1] === b[y - 1] ? 0 : 1),
+        );
+      }
+      previous = current;
+    }
+    return 1 - previous[a.length] / Math.max(a.length, b.length, 1);
+  }
+
+  function answerSimilarity(answer, candidate) {
+    const a = normalizeAnswer(answer), b = normalizeAnswer(candidate);
+    if (!a || !b) return 0;
+    const aWords = new Set(a.split(' ')), bWords = new Set(b.split(' '));
+    const sharedWords = [...aWords].filter(word => bWords.has(word)).length;
+    const wordSimilarity = sharedWords / Math.max(aWords.size, bWords.size);
+    const lengthSimilarity = 1 - Math.abs(a.length - b.length) / Math.max(a.length, b.length, 1);
+    const prefixSimilarity = a[0] === b[0] ? 1 : 0;
+    return editSimilarity(a, b) * 0.55 +
+      wordSimilarity * 0.25 +
+      lengthSimilarity * 0.15 +
+      prefixSimilarity * 0.05;
+  }
+
   // Frage mit 4 Antworten (1 richtig, 3 verschiedene falsche).
   function makeQuestion(pairs, q, dir, rand = Math.random) {
     const [qk, ak] = dir === 'de-en' ? ['de', 'en'] : ['en', 'de'];
     const correct = q[ak];
-    const pool = shuffle([...new Set(pairs.map(p => p[ak]))].filter(a => a !== correct), rand).slice(0, 3);
-    const answers = shuffle([correct, ...pool], rand);
+    const pool = [...new Set(pairs.map(p => p[ak]))]
+      .filter(a => a !== correct)
+      .map(answer => ({ answer, score: answerSimilarity(correct, answer) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8)
+      .map(({ answer }) => answer);
+    shuffle(pool, rand);
+    const answers = shuffle([correct, ...pool.slice(0, 3)], rand);
     return { prompt: q[qk], answers, correct: answers.indexOf(correct) };
   }
 
