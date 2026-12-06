@@ -353,6 +353,7 @@ function leaveMonsterRoom() {
 function enterNextRoom() {
   fade(); clearMonsters(); G.monsters = [];
   G.idx++;
+  mode = 'room';
   newQuestion(); showQuestionRoom();
   Object.assign(player, { x: 0, z: 5.5, fx: 0, fz: -1 }); target = null;
   toast(G.idx >= G.total ? 'Die goldene Tür wartet!' : 'Neue Frage!', '#7f7', 1);
