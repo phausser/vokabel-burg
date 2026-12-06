@@ -7,22 +7,15 @@ const P_R = 0.4, P_SPEED = 5.5;
 const $ = id => document.getElementById(id);
 
 // ---------- Vokabeln ----------
-const PAIRS = [];
-if (typeof vocabulary !== 'undefined' && Array.isArray(vocabulary)) {
-  for (let i = 0; i + 1 < vocabulary.length; i += 2) {
-    const en = String(vocabulary[i]).trim(), de = String(vocabulary[i + 1]).trim();
-    if (en && de) PAIRS.push({ en, de });
-  }
-}
+const { parsePairs, shuffle, fmt, countOptions, makeQuestion } = Logic;
+const PAIRS = parsePairs(typeof vocabulary !== 'undefined' ? vocabulary : []);
 const N = PAIRS.length;
 
 // ---------- Hilfen ----------
 const rnd = (a, b) => a + Math.random() * (b - a);
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const fmt = ms => { const s = ms / 1000, m = Math.floor(s / 60); return `${String(m).padStart(2, '0')}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
 const bestKey = (dir, count) => `vokabelburg-best-${dir}-${count}`;
 const getBest = (dir, count) => { try { const v = localStorage.getItem(bestKey(dir, count)); return v ? +v : null; } catch { return null; } };
-const setBest = (dir, count, ms) => { try { localStorage.setItem(bestKey(dir, count), String(ms)); } catch {} };
+const setBest = (dir, count, ms) => { try { localStorage.setItem(bestKey(dir, count), String(ms)); } catch { /* Speicher nicht verfügbar */ } };
 
 // ---------- Sound (WebAudio, 8-Bit) ----------
 let ac = null, muted = false;
@@ -266,12 +259,7 @@ function fade() { const f = $('fade'); f.style.transition = 'none'; f.style.opac
 
 function newQuestion() {
   if (G.idx >= G.total) { G.room = { golden: true, blocked: new Set() }; return; }
-  const q = G.order[G.idx];
-  const [qk, ak] = G.dir === 'de-en' ? ['de', 'en'] : ['en', 'de'];
-  const correct = q[ak];
-  const pool = shuffle([...new Set(PAIRS.map(p => p[ak]))].filter(a => a !== correct)).slice(0, 3);
-  const answers = shuffle([correct, ...pool]);
-  G.room = { prompt: q[qk], answers, correct: answers.indexOf(correct), blocked: new Set() };
+  G.room = { ...makeQuestion(PAIRS, G.order[G.idx], G.dir), blocked: new Set() };
 }
 function showQuestionRoom() {
   const R = G.room;
@@ -423,7 +411,7 @@ function swing() {
 }
 
 // ---------- Darstellung ----------
-function render(dt, now) {
+function render(dt) {
   // Ritter
   knight.position.set(player.x, 0, player.z);
   const targetRot = Math.atan2(player.fx, player.fz);
@@ -471,7 +459,7 @@ function hud() {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  update(dt); render(dt, now); hud();
+  update(dt); render(dt); hud();
   requestAnimationFrame(loop);
 }
 
@@ -510,14 +498,10 @@ addEventListener('pointerup', () => { pointerDown = false; });
 
 // ---------- Menü ----------
 let selDir = 'de-en', selCount = null;
-function countOptions() {
-  const opts = (N >= 50 ? [10, 20, 50] : [10, 20]).filter(n => n < N);
-  return [...opts.map(n => ({ n, label: String(n) })), { n: N, label: `ALLE (${N})` }];
-}
 function renderMenu() {
   $('vocabInfo').innerHTML = N >= 4 ? `${N} Vokabeln geladen` : `<span class="err">Zu wenige Vokabeln (${N}) in vocabulary-access-3.js – mindestens 4 nötig.</span>`;
   document.querySelectorAll('#dirGroup .opt').forEach(el => el.classList.toggle('sel', el.dataset.dir === selDir));
-  const opts = countOptions();
+  const opts = countOptions(N);
   if (!opts.some(o => o.n === selCount)) selCount = opts[0].n;
   $('countGroup').innerHTML = opts.map(o => `<div class="opt${o.n === selCount ? ' sel' : ''}" data-n="${o.n}">${o.label} TÜREN</div>`).join('');
   const b = getBest(selDir, selCount);
