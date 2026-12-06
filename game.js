@@ -73,7 +73,12 @@ const CANV = {
     g.fillRect(5, 0, 1, 4); g.fillRect(12, 4, 1, 4); g.fillRect(2, 8, 1, 4); g.fillRect(9, 12, 1, 4);
   }),
   cobble: pixelCanvas(16, ['#5a5a5a', '#4d4d4d', '#666', '#444', '#3c3c3c', '#727272'], 23),
-  wood: pixelCanvas(16, ['#7a5428', '#6e4a22', '#845c2c'], 31),
+  wood: pixelCanvas(16, ['#7a5428', '#6e4a22', '#845c2c'], 31, g => {
+    g.fillStyle = '#513415';
+    for (const x of [1, 5, 10, 15]) g.fillRect(x, 0, 1, 16);
+    g.fillStyle = '#a06d32';
+    for (const x of [3, 8, 13]) g.fillRect(x, 0, 1, 16);
+  }),
   gold: pixelCanvas(16, ['#ffd84a', '#f5c518', '#ffe680', '#e0ac00'], 43),
   iron: pixelCanvas(16, ['#d8d8d8', '#c4c4c4', '#e6e6e6', '#b5b5b5'], 47),
   tabard: pixelCanvas(16, ['#2b5fb3', '#2756a3', '#3069c4'], 53),
@@ -91,6 +96,7 @@ MAT.dark = new THREE.MeshBasicMaterial({ color: 0x050505 });
 MAT.bars = new THREE.MeshLambertMaterial({ color: 0x444444 });
 MAT.blade = new THREE.MeshLambertMaterial({ color: 0x5ee8e0, emissive: 0x0a3a38 });
 MAT.flame = new THREE.MeshBasicMaterial({ color: 0xffc030 });
+MAT.iron = new THREE.MeshStandardMaterial({ color: 0xbfc6d1, metalness: 0.95, roughness: 0.14 });
 MAT.plume = new THREE.MeshLambertMaterial({ color: 0xdd3333 });
 MAT.legs = new THREE.MeshLambertMaterial({ color: 0x4a4a55 });
 
@@ -133,8 +139,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080910);
 scene.fog = new THREE.Fog(0x080910, 18, 34);
 const camera = new THREE.PerspectiveCamera(55, 4 / 3, 0.1, 100);
-scene.add(new THREE.AmbientLight(0xffffff, 0.28));
-const sun = new THREE.DirectionalLight(0xffe6c0, 0.3); sun.position.set(4, 12, 8); scene.add(sun);
+scene.add(new THREE.AmbientLight(0xffffff, 0.2));
+const sun = new THREE.DirectionalLight(0xffe6c0, 0.2); sun.position.set(4, 12, 8); scene.add(sun);
 function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 
@@ -163,12 +169,9 @@ function doorMesh(text, color, bgCanvas = CANV.wood) {
   const g = new THREE.Group();
   const pivot = new THREE.Group();
   const panel = plane(3, 4, new THREE.MeshLambertMaterial({
-    map: labelTexture(text, 300, 400, bgCanvas, color, true, 56),
+    map: labelTexture(text, 300, 400, bgCanvas, color, false, 56),
   }), 1.5, 2, 0);
   pivot.add(panel);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), MAT.gold);
-  knob.position.set(2.55, 2, 0.12);
-  pivot.add(knob);
   pivot.position.set(-1.5, 0, 0);
   g.add(pivot);
   g.userData.pivot = pivot;
@@ -179,7 +182,7 @@ function torch(x, z, ry) {
   const stick = new THREE.Mesh(BOX, MAT.wood); stick.scale.set(0.15, 0.6, 0.15); g.add(stick);
   const fl = new THREE.Mesh(BOX, MAT.flame); fl.scale.set(0.2, 0.2, 0.2); fl.position.y = 0.4; g.add(fl);
   g.position.set(x, 3, z); g.rotation.z = ry * 0.3;
-  const light = new THREE.PointLight(0xffa040, 0.8, 9); light.position.set(x, 3.6, z);
+  const light = new THREE.PointLight(0xffa040, 1.15, 10); light.position.set(x, 3.6, z);
   return [g, light];
 }
 function chain(x, z, length = 2.4) {
@@ -198,7 +201,7 @@ function hangingLamp(x, z) {
   const g = new THREE.Group();
   const cap = new THREE.Mesh(BOX, MAT.bars); cap.scale.set(0.35, 0.12, 0.35); cap.position.y = 3.45; g.add(cap);
   const glow = new THREE.Mesh(BOX, MAT.flame); glow.scale.set(0.22, 0.3, 0.22); glow.position.y = 3.1; g.add(glow);
-  const light = new THREE.PointLight(0xff8a35, 0.65, 8);
+  const light = new THREE.PointLight(0xff8a35, 0.95, 9);
   light.position.set(0, 3.1, 0);
   g.position.set(x, 0, z);
   g.userData.light = light;
@@ -537,7 +540,7 @@ function render(dt) {
   });
   // Fackeln und Lampen flackern.
   if (roomGroup) {
-    roomGroup.children.forEach(o => { if (o.isPointLight) o.intensity = 0.62 + Math.random() * 0.3; });
+    roomGroup.children.forEach(o => { if (o.isPointLight) o.intensity = 0.9 + Math.random() * 0.45; });
   }
 
   // Minecraft-artige Third-Person-Kamera: immer südlich gegenüber den Türen.
