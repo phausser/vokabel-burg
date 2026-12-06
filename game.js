@@ -104,7 +104,7 @@ function labelTexture(text, w, h, bgCanvas, color = '#fff', panel = true, maxFon
   const maxW = w * 0.82, maxH = h * 0.78;
   let size = maxFont, lines;
   for (; size >= 14; size -= 2) {
-    g.font = `bold ${size}px "Courier New", monospace`;
+    g.font = `bold ${size}px "Macondo", cursive`;
     lines = wrap(g, text, maxW);
     if (lines.length * size * 1.15 <= maxH && lines.every(l => g.measureText(l).width <= maxW)) break;
   }
@@ -204,35 +204,10 @@ function hangingLamp(x, z) {
   g.userData.light = light;
   return [g, light];
 }
-function spider(x, z, angle) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), MAT.dark);
-  body.scale.set(1.25, 0.7, 1); body.position.y = 0.2; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), MAT.dark);
-  head.position.set(0, 0.2, 0.2); g.add(head);
-  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
-    const leg = new THREE.Mesh(BOX, MAT.dark);
-    leg.scale.set(0.06, 0.04, 0.42);
-    leg.position.set(side * (0.12 + i * 0.035), 0.12, (i - 1.5) * 0.11);
-    leg.rotation.y = side * (0.55 + i * 0.08);
-    g.add(leg);
-  }
-  const eye = new THREE.Mesh(BOX, MAT.flame);
-  eye.scale.set(0.025, 0.025, 0.025);
-  eye.position.set(-0.06, 0.24, 0.29); g.add(eye);
-  const eye2 = eye.clone();
-  eye2.position.x = 0.06; g.add(eye2);
-  g.position.set(x, 0, z);
-  g.rotation.y = angle;
-  g.userData = { angle, speed: 0.35, phase: x + z };
-  return g;
-}
-
 // kind: 'question' | 'golden' | 'monster'
 function buildRoom(kind, info) {
   if (roomGroup) { scene.remove(roomGroup); roomGroup.traverse(o => { if (o.geometry && o.geometry !== BOX) o.geometry.dispose(); if (o.material && o.material.map && o.material.userData.temp) { o.material.map.dispose(); o.material.dispose(); } }); }
   const grp = new THREE.Group();
-  grp.userData.spiders = [];
   const floor = [], walls = [];
   for (let x = -8; x <= 8; x++) for (let z = -6; z <= 6; z++) floor.push([x, -1, z]);
   const openNorth = x => kind === 'question' ? DOORS.some(d => Math.abs(x - d) <= 1) : kind === 'golden' ? Math.abs(x) <= 1 : false;
@@ -280,14 +255,10 @@ function buildRoom(kind, info) {
   for (const z of [-3, 3]) for (const [x, s] of [[-8.4, 1], [8.4, -1]]) { const [t, l] = torch(x, z, s); grp.add(t, l); }
   // Ketten und hängende Lampen sorgen für eine dunklere, bedrohlichere Silhouette.
   for (const x of [-6, 0, 6]) grp.add(chain(x, -6.85, x === 0 ? 1.8 : 2.4));
-  for (const x of [-4.5, 4.5]) { const [lamp, light] = hangingLamp(x, 0); grp.add(lamp, light); }
-  const spiderPositions = kind === 'golden'
-    ? [[-5, 2, 0.3], [5, -2, 2.5]]
-    : [[-6, 1, 0.2], [4, -2, 2.7], [-2, 3, 1.5]];
-  for (const [x, z, angle] of spiderPositions) {
-    const crawler = spider(x, z, angle);
-    grp.userData.spiders.push(crawler);
-    grp.add(crawler);
+  for (const [x, s] of [[-8.3, 1], [8.3, -1]]) {
+    const [lamp, light] = hangingLamp(x, 0);
+    lamp.rotation.z = s * 0.08;
+    grp.add(lamp, light);
   }
   scene.add(grp); roomGroup = grp;
 }
@@ -567,22 +538,6 @@ function render(dt) {
   // Fackeln und Lampen flackern.
   if (roomGroup) {
     roomGroup.children.forEach(o => { if (o.isPointLight) o.intensity = 0.62 + Math.random() * 0.3; });
-    for (const crawler of roomGroup.userData.spiders || []) {
-      const motion = crawler.userData;
-      motion.angle += Math.sin(performance.now() * 0.001 + motion.phase) * dt * 0.35;
-      crawler.position.x += Math.sin(motion.angle) * motion.speed * dt;
-      crawler.position.z += Math.cos(motion.angle) * motion.speed * dt;
-      if (crawler.position.x < -7.2 || crawler.position.x > 7.2) {
-        crawler.position.x = Math.max(-7.2, Math.min(7.2, crawler.position.x));
-        motion.angle = Math.PI - motion.angle;
-      }
-      if (crawler.position.z < -5.8 || crawler.position.z > 5.8) {
-        crawler.position.z = Math.max(-5.8, Math.min(5.8, crawler.position.z));
-        motion.angle = -motion.angle;
-      }
-      crawler.position.y = 0.03 + Math.sin(performance.now() * 0.006 + motion.phase) * 0.015;
-      crawler.rotation.y = motion.angle;
-    }
   }
 
   // Minecraft-artige Third-Person-Kamera: immer südlich gegenüber den Türen.
