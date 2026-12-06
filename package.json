@@ -1,0 +1,15 @@
+{
+  "name": "vokabel-burg",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Vokabel-Lernspiel im 3D-Klötzchen-Stil",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
+  }
+}
