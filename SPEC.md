@@ -1,0 +1,43 @@
+# SPEC – Vokabel-Burg
+
+Ein Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik). Ein Ritter läuft durch die Räume einer Burg und beantwortet Vokabeln, indem er durch die richtige Tür geht.
+
+## Start-Bildschirm
+- Richtung: **Deutsch → Englisch** oder **Englisch → Deutsch**.
+- Anzahl der Türen (Vokabeln) in der Runde:
+  - ab 50 Vokabeln: `10 · 20 · 50 · ALLE (n)`
+  - unter 50 Vokabeln: `10 · 20 · ALLE (n)` (Optionen ≥ n entfallen)
+- Für die gewählte Kombination steht die **Bestzeit** da.
+- „Start“ (oder Enter) startet die Runde und die Uhr.
+
+## Vokabeln
+- Quelle ist `vocabulary-access-3.js` mit `const vocabulary = ["en", "de", "en", "de", …]`.
+- Was auskommentiert ist, zählt nicht. Ändert man die Datei, gilt nach einem Reload die neue Liste.
+- Die Reihenfolge ist zufällig. In einer Runde kommt keine Vokabel doppelt dran.
+
+## Frage-Raum
+- Oben auf einem Schild steht die Vokabel, darunter sind 4 Türen mit je einer Antwort. Genau eine ist richtig.
+- Die 3 falschen Antworten sind zufällige andere Vokabeln aus der Liste, ohne Dubletten.
+- Unten ist die Tür, durch die man gekommen ist. Sie bleibt offen (nur Deko).
+- **Richtige Tür** → neuer Raum mit der nächsten Vokabel.
+- **Falsche Tür** → Monster-Raum. Danach ist diese Tür vergittert, man kann sie nicht nochmal nehmen.
+
+## Monster-Raum
+- Beim k-ten Fehler der Runde erscheinen **k Monster** (1, 2, 3 …).
+- Die Monster sind harmlos, laufen aber weg und schlagen Haken. Ein Schwerthieb besiegt eins.
+- Die Rücktür ist vergittert, bis alle Monster besiegt sind. Dann geht's zurück in denselben Frage-Raum, unter die falsche Tür.
+
+## Ziel
+- Nach der letzten richtigen Antwort kommt ein Raum mit der **goldenen Tür**. Wer hindurchgeht, stoppt die Uhr.
+- Die Bestzeit gilt pro Kombination aus Richtung und Anzahl und wird in `localStorage` gespeichert.
+- Am Ende sieht man Zeit, Fehlerzahl und Bestzeit (bei neuem Rekord mit Hinweis).
+
+## Steuerung
+- Laufen: Pfeiltasten / WASD. Hauen: Leertaste. Ton an/aus: M. Zurück zum Menü: Esc.
+- Am Tablet: tippen = hinlaufen. Tippen in die Nähe eines Monsters = Schwerthieb.
+
+## Sound
+- Kleine 8-Bit-Effekte über die WebAudio-API: Tür, richtig, falsch, Schwert, Treffer, Sieg. Keine Audiodateien.
+
+## Technik
+- Nur HTML + JavaScript + Canvas, keine Dependencies, kein Build. `index.html` lässt sich direkt öffnen.
