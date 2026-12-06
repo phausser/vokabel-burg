@@ -1,6 +1,6 @@
 # SPEC – Vokabel-Burg
 
-Ein Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik). Ein Ritter läuft durch die Räume einer Burg und beantwortet Vokabeln, indem er durch die richtige Tür geht.
+Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Original-Assets). Die Kamera schaut schräg von hinten (Third-Person). Ein Ritter läuft durch die Räume einer Burg und beantwortet Vokabeln, indem er durch die richtige Tür geht.
 
 ## Start-Bildschirm
 - Richtung: **Deutsch → Englisch** oder **Englisch → Deutsch**.
@@ -40,4 +40,5 @@ Ein Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik). Ein Ritter l�
 - Kleine 8-Bit-Effekte über die WebAudio-API: Tür, richtig, falsch, Schwert, Treffer, Sieg. Keine Audiodateien.
 
 ## Technik
-- Nur HTML + JavaScript + Canvas, keine Dependencies, kein Build. `index.html` lässt sich direkt öffnen.
+- HTML + JavaScript, einzige Dependency: Three.js 0.149 (klassischer Build per CDN). Kein Build. `index.html` lässt sich direkt öffnen (braucht beim Laden Internet für Three.js).
+- Die Vokabel steht zusätzlich gut lesbar als Leiste über dem 3D-Bild.
