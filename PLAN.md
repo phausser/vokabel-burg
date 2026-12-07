@@ -1,10 +1,9 @@
 # PLAN
 
 ## Dateien
-- `index.html`: Layout, HUD, Menü- und Ende-Overlay. Lädt Three.js (CDN, 0.149), `vocabulary-access-3.js`, `logic.js`, `game.js`.
+- `index.html`: Layout, HUD, Menü- und Ende-Overlay. Lädt Three.js (CDN, 0.149), die Vokabelliste (https://phausser.github.io/vokabeln/script/vocabulary-access-3.js), `logic.js`, `game.js`.
 - `logic.js`: reine Logik ohne DOM (Vokabeln parsen, Fragen bauen, Türanzahl-Optionen, Zeitformat). Läuft im Browser und in Node.
 - `game.js`: 3D-Szene, Ritter, Monster, Eingabe, Sound, Spielablauf.
-- `vocabulary-access-3.js`: die Vokabelliste, frei editierbar.
 - `test/`: node:test-Tests. `eslint.config.js`: Lint-Regeln.
 
 ## Aufbau game.js

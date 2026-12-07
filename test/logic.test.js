@@ -1,23 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
 const { parsePairs, shuffle, fmt, countOptions, spellingVariants, makeQuestion } = require('../logic.js');
 
-function loadVocabulary() {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'vocabulary-access-3.js'), 'utf8');
-  return vm.runInNewContext(`${src}\nvocabulary;`);
-}
-
-test('Vokabelliste lädt und besteht aus vollständigen Paaren', () => {
-  const list = loadVocabulary();
-  assert.ok(Array.isArray(list));
-  assert.equal(list.length % 2, 0, 'ungerade Anzahl Einträge – fehlt eine Übersetzung?');
-  const pairs = parsePairs(list);
-  assert.equal(pairs.length, list.length / 2, 'leere Einträge in der Liste');
-  assert.ok(pairs.length >= 4, 'mindestens 4 Vokabeln nötig');
-});
+const SAMPLE = [
+  'huge', 'riesig, sehr groß',
+  'as soon as', 'sobald, sowie',
+  'cathedral', 'Kathedrale, Dom',
+  'palace', 'Palast, Schloss',
+  'enough', 'genug',
+  'piece', 'Stück',
+];
 
 test('parsePairs trimmt und ignoriert leere/unvollständige Paare', () => {
   assert.deepEqual(parsePairs([' a ', ' b', '', 'x', 'c']), [{ en: 'a', de: 'b' }]);
@@ -44,7 +36,7 @@ test('shuffle behält alle Elemente', () => {
 });
 
 test('makeQuestion: 4 verschiedene Antworten, genau eine richtig, beide Richtungen', () => {
-  const pairs = parsePairs(loadVocabulary());
+  const pairs = parsePairs(SAMPLE);
   for (const dir of ['de-en', 'en-de']) {
     for (const q of pairs) {
       const r = makeQuestion(pairs, q, dir);

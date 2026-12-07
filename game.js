@@ -627,7 +627,7 @@ renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 // ---------- Menü ----------
 let selDir = 'de-en', selCount = null;
 function renderMenu() {
-  $('vocabInfo').innerHTML = N >= 4 ? `${N} Vokabeln geladen` : `<span class="err">Zu wenige Vokabeln (${N}) in vocabulary-access-3.js – mindestens 4 nötig.</span>`;
+  $('vocabInfo').innerHTML = N >= 4 ? `${N} Vokabeln geladen` : `<span class="err">Zu wenige Vokabeln (${N}) geladen – mindestens 4 nötig.</span>`;
   document.querySelectorAll('#dirGroup .opt').forEach(el => el.classList.toggle('sel', el.dataset.dir === selDir));
   const opts = countOptions(N);
   if (!opts.some(o => o.n === selCount)) selCount = opts[0].n;

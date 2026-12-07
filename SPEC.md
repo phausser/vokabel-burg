@@ -10,8 +10,8 @@ Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Origi
 - „Start“ (oder Enter) startet die Runde und die Uhr.
 
 ## Vokabeln
-- Quelle ist `vocabulary-access-3.js` mit `const vocabulary = ["en", "de", "en", "de", …]`.
-- Was auskommentiert ist, zählt nicht. Ändert man die Datei, gilt nach einem Reload die neue Liste.
+- Quelle ist https://phausser.github.io/vokabeln/script/vocabulary-access-3.js mit `const vocabulary = ["en", "de", "en", "de", …]`.
+- Was auskommentiert ist, zählt nicht. Ändert man die Datei dort, gilt nach einem Reload die neue Liste.
 - Die Reihenfolge ist zufällig. In einer Runde kommt keine Vokabel doppelt dran.
 
 ## Frage-Raum

@@ -38,7 +38,7 @@ jobs:
       - name: Seite zusammenstellen
         run: |
           mkdir _site
-          cp index.html game.js logic.js vocabulary-access-3.js _site/
+          cp index.html game.js logic.js _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
