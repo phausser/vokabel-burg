@@ -26,7 +26,7 @@ Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Origi
 - **Falsche Tür** → Monster-Raum. Danach ist der Rückweg versperrt; nach dem Kampf öffnet sich eine neue Tür zum nächsten Raum.
 
 ## Monster-Raum
-- Beim k-ten Fehler der Runde erscheinen **k Monster** (1, 2, 3 …).
+- Beim k-ten Fehler der Runde erscheinen **k Monster** (1, 2, 3 …), höchstens aber **5**.
 - Die Monster sind harmlos, laufen aber weg und schlagen Haken. Ein Schwerthieb besiegt eins.
 - Die Tür zum nächsten Raum ist vergittert, bis alle Monster besiegt sind. Die falsche Frage bleibt hinter dem Spieler zurück.
 

@@ -4,6 +4,7 @@
 const XMAX = 8.5, ZN = -6.5, ZS = 6.5;
 const DOORS = [-6, -2, 2, 6];       // Türmitten (je 3 Blöcke breit, 4 hoch)
 const P_R = 0.4, P_SPEED = 5.5;
+const MAX_MONSTERS = 5;           // mehr Monster pro Fehler-Raum gibt es nicht
 const $ = id => document.getElementById(id);
 
 // ---------- Vokabeln ----------
@@ -581,10 +582,11 @@ function enterDoorAfterOpening(i) {
     SFX.wrong();
     G.errors++; R.blocked.add(i); G.wrongDoor = i;
     G.monsters = [];
-    for (let k = 0; k < G.errors; k++) G.monsters.push({ mesh: makeMonster(), x: rnd(-7, 7), z: rnd(-5, 2), vx: 0, vz: 0, wander: 0, wa: 0, dash: 0, dashCd: rnd(1, 2), dying: 0, hop: rnd(0, 6) });
+    const count = Math.min(G.errors, MAX_MONSTERS);
+    for (let k = 0; k < count; k++) G.monsters.push({ mesh: makeMonster(), x: rnd(-7, 7), z: rnd(-5, 2), vx: 0, vz: 0, wander: 0, wa: 0, dash: 0, dashCd: rnd(1, 2), dying: 0, hop: rnd(0, 6) });
     mode = 'monster';
-    buildRoom('monster', { signText: `Besiege ${G.errors} Monster!`, locked: true });
-    setPrompt(`⚔ Besiege ${G.errors} Monster!`);
+    buildRoom('monster', { signText: `Besiege ${count} Monster!`, locked: true });
+    setPrompt(`⚔ Besiege ${count} Monster!`);
     Object.assign(player, { x: 0, z: 5.5, fx: 0, fz: -1 }); target = null;
     showBubble(R.answers[R.correct], G.monsters[0]);
   }
@@ -853,7 +855,7 @@ function renderMenu() {
   document.querySelectorAll('#menu [data-dir]').forEach(el => el.classList.toggle('sel', el.dataset.dir === selDir));
   const opts = N >= 4 ? countOptions(N) : [];
   if (!opts.some(o => o.n === selCount)) selCount = opts[0]?.n ?? null;
-  $('countGroup').innerHTML = opts.map(o => `<div class="opt${o.n === selCount ? ' sel' : ''}" data-n="${o.n}">${o.label} TÜREN</div>`).join('');
+  $('countGroup').innerHTML = opts.map(o => `<div class="opt${o.n === selCount ? ' sel' : ''}" data-n="${o.n}"><span class="num">${o.label}</span> TÜREN</div>`).join('');
   const b = getBest(selDir, selCount);
   $('bestInfo').textContent = b === null ? 'Noch keine Bestzeit – sei die/der Erste!' : `🏆 Bestzeit: ${fmt(b)}`;
   $('startBtn').disabled = N < 4;
