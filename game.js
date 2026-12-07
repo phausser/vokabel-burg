@@ -80,6 +80,46 @@ const CANV = {
     for (const x of [3, 8, 13]) g.fillRect(x, 0, 1, 16);
   }),
   gold: pixelCanvas(16, ['#ffd84a', '#f5c518', '#ffe680', '#e0ac00'], 43),
+  // Raum-Themen
+  mossy: pixelCanvas(16, ['#7a7a7a', '#6e6e6e', '#838383', '#646464'], 71, (g, r) => {
+    g.fillStyle = '#4a4a4a'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 8, 16, 1); g.fillRect(0, 0, 1, 8); g.fillRect(8, 8, 1, 8);
+    for (let i = 0; i < 40; i++) { g.fillStyle = ['#4f7a2e', '#5e8f36', '#3f6526'][i % 3]; g.fillRect(Math.floor(r() * 16), Math.floor(r() * 16), 1, 1); }
+  }),
+  darkPlanks: pixelCanvas(16, ['#4a3018', '#432b15', '#52361c', '#3c2612'], 73, g => {
+    g.fillStyle = '#26180a'; for (const y of [0, 4, 8, 12]) g.fillRect(0, y, 16, 1);
+    g.fillRect(4, 0, 1, 4); g.fillRect(11, 4, 1, 4); g.fillRect(7, 8, 1, 4); g.fillRect(14, 12, 1, 4);
+  }),
+  bookshelf: pixelCanvas(16, ['#a0783f', '#9a7239'], 79, (g, r) => {
+    g.fillStyle = '#6e4f22'; g.fillRect(0, 0, 16, 2); g.fillRect(0, 7, 16, 2); g.fillRect(0, 14, 16, 2);
+    const books = ['#8b1e1e', '#1e4b8b', '#2e7d32', '#b08a1e', '#5b2a86', '#a0522d', '#d0d0c0'];
+    for (const y0 of [2, 9]) for (let x = 1; x < 15; x++) {
+      if (r() < 0.15) continue;
+      g.fillStyle = books[Math.floor(r() * books.length)]; const h = 4 + Math.floor(r() * 2); g.fillRect(x, y0 + 5 - h, 1, h);
+    }
+  }),
+  ice: pixelCanvas(16, ['#8fbbe8', '#9cc6f0', '#86b2e0', '#a8d0f6'], 83, (g, r) => {
+    g.fillStyle = '#d6ecff'; for (let i = 0; i < 5; i++) { const x = Math.floor(r() * 12), y = Math.floor(r() * 16); g.fillRect(x, y, 3, 1); }
+  }),
+  snow: pixelCanvas(16, ['#eef4f8', '#e3ebf1', '#f8fbfd', '#d8e3ea'], 89),
+  sandstone: pixelCanvas(16, ['#d8c38c', '#d0ba82', '#dfcb96', '#cbb47a'], 97, g => {
+    g.fillStyle = '#b39a5e'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 5, 16, 1); g.fillRect(0, 15, 16, 1);
+    g.fillStyle = '#e8d8a8'; g.fillRect(0, 1, 16, 1);
+  }),
+  sand: pixelCanvas(16, ['#dbcf9b', '#d4c690', '#e2d6a6', '#cfc089'], 101),
+  redBrick: pixelCanvas(16, ['#5e2020', '#521b1b', '#6a2626', '#4a1717'], 103, g => {
+    g.fillStyle = '#250a0a'; for (const y of [0, 4, 8, 12]) g.fillRect(0, y, 16, 1);
+    for (const [x, y] of [[3, 0], [11, 0], [7, 4], [15, 4], [3, 8], [11, 8], [7, 12], [15, 12]]) g.fillRect(x, y, 1, 4);
+  }),
+  basalt: pixelCanvas(16, ['#3a3a40', '#333338', '#44444a', '#2c2c30'], 107, g => {
+    g.fillStyle = '#25252a'; for (const x of [0, 5, 11]) g.fillRect(x, 0, 1, 16);
+  }),
+  lava: pixelCanvas(16, ['#ff6a00', '#ff8c1a', '#e65100', '#ffb030', '#ff7a10'], 109),
+  grass: pixelCanvas(16, ['#5d9b3a', '#67a843', '#548c34', '#72b24c', '#4d8230'], 113),
+  leaves: pixelCanvas(16, ['#2f6b1f', '#3a7d26', '#285c1a', '#1f4a14', '#153510'], 127),
+  carpet: pixelCanvas(16, ['#a3201f', '#b22a28', '#951c1b'], 131, g => {
+    g.fillStyle = '#e0ac00'; g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16);
+  }),
+  btnStone: pixelCanvas(16, ['#7b7b7b', '#727272', '#858585', '#6c6c6c', '#8e8e8e'], 137),
   iron: pixelCanvas(16, ['#d8d8d8', '#c4c4c4', '#e6e6e6', '#b5b5b5'], 47),
   tabard: pixelCanvas(16, ['#2b5fb3', '#2756a3', '#3069c4'], 53),
   helmet: pixelCanvas(16, ['#b0b0b0', '#a3a3a3', '#bdbdbd'], 59, g => { g.fillStyle = '#111'; g.fillRect(2, 6, 12, 2); g.fillRect(7, 6, 2, 6); }),
@@ -96,6 +136,39 @@ MAT.dark = new THREE.MeshBasicMaterial({ color: 0x050505 });
 MAT.bars = new THREE.MeshLambertMaterial({ color: 0x444444 });
 MAT.blade = new THREE.MeshLambertMaterial({ color: 0x5ee8e0, emissive: 0x0a3a38 });
 MAT.flame = new THREE.MeshBasicMaterial({ color: 0xffc030 });
+MAT.lava = new THREE.MeshBasicMaterial({ map: texFrom(CANV.lava) });
+// Teppich über die ganze Raumlänge
+const carpetTex = texFrom(CANV.carpet); carpetTex.wrapT = THREE.RepeatWrapping; carpetTex.repeat.set(1, 13);
+MAT.carpetLong = new THREE.MeshLambertMaterial({ map: carpetTex });
+// Pixel-Texturen auch für die Menü-Buttons
+for (const [cssVar, key] of [['--tex-stone', 'btnStone'], ['--tex-grass', 'grass'], ['--tex-gold', 'gold']]) {
+  document.documentElement.style.setProperty(cssVar, `url(${CANV[key].toDataURL()})`);
+}
+
+// ---------- Raum-Themen ----------
+// floor/wall/side/top/base: Texturen; light: Fackelfarbe; power: Helligkeit der Fackeln.
+const THEMES = {
+  castle: { floor: 'planks', wall: 'stone', base: 'cobble', light: 0xffa040, flame: 0xffc030, ambient: [0xffffff, 0.2], fog: 0x080910, carpet: true, banners: [0xb22a28, 0x2b5fb3] },
+  library: { floor: 'darkPlanks', wall: 'darkPlanks', side: 'bookshelf', light: 0xffd27a, flame: 0xffe08a, ambient: [0xffe8c0, 0.3], fog: 0x0d0906, power: 1.1 },
+  ice: { floor: 'snow', wall: 'ice', light: 0x7cc4ff, flame: 0xb0ecff, ambient: [0xb0d0ff, 0.38], fog: 0x0a1420, power: 0.9 },
+  desert: { floor: 'sand', wall: 'sandstone', light: 0xffc060, flame: 0xffd060, ambient: [0xffe0b0, 0.4], fog: 0x1a1208, banners: [0x1e8a8a, 0xd06a1e] },
+  garden: { floor: 'grass', wall: 'mossy', top: 'leaves', light: 0xd8ff90, flame: 0xeaff9a, ambient: [0xc8ffc0, 0.3], fog: 0x08120a },
+  dungeon: { floor: 'cobble', wall: 'mossy', base: 'cobble', light: 0x70ff9a, flame: 0x9affb0, ambient: [0x90b0a0, 0.1], fog: 0x040705, power: 0.8 },
+  lava: { floor: 'basalt', wall: 'redBrick', light: 0xff5a20, flame: 0xff7a30, ambient: [0xff9070, 0.24], fog: 0x140504, lava: true, power: 1.2 },
+  throne: { floor: 'planks', wall: 'stone', top: 'gold', light: 0xffc860, flame: 0xffd84a, ambient: [0xfff0d0, 0.3], fog: 0x0c0a06, carpet: true, banners: [0xffd84a, 0xb22a28], power: 1.15 },
+};
+const QUESTION_THEMES = ['castle', 'library', 'ice', 'desert', 'garden', 'lava'];
+const MONSTER_THEMES = ['dungeon', 'lava'];
+let lastTheme = null;
+function pickTheme(kind) {
+  if (kind === 'golden') return 'throne';
+  const list = (kind === 'monster' ? MONSTER_THEMES : QUESTION_THEMES).filter(t => t !== lastTheme);
+  return list[Math.floor(Math.random() * list.length)];
+}
+const flameMats = {};
+const flameMat = color => flameMats[color] || (flameMats[color] = new THREE.MeshBasicMaterial({ color }));
+const clothMats = {};
+const clothMat = color => clothMats[color] || (clothMats[color] = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
 MAT.iron = new THREE.MeshStandardMaterial({ color: 0xbfc6d1, metalness: 0.95, roughness: 0.14 });
 MAT.plume = new THREE.MeshLambertMaterial({ color: 0xdd3333 });
 MAT.legs = new THREE.MeshLambertMaterial({ color: 0x4a4a55 });
@@ -139,7 +212,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080910);
 scene.fog = new THREE.Fog(0x080910, 18, 34);
 const camera = new THREE.PerspectiveCamera(55, 4 / 3, 0.1, 100);
-scene.add(new THREE.AmbientLight(0xffffff, 0.2));
+const ambient = new THREE.AmbientLight(0xffffff, 0.2); scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xffe6c0, 0.2); sun.position.set(4, 12, 8); scene.add(sun);
 function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
@@ -178,12 +251,13 @@ function doorMesh(text, color, bgCanvas = CANV.wood) {
   g.userData.openDirection = 1;
   return g;
 }
-function torch(x, z, ry) {
+function torch(x, z, ry, theme) {
   const g = new THREE.Group();
   const stick = new THREE.Mesh(BOX, MAT.wood); stick.scale.set(0.15, 0.6, 0.15); g.add(stick);
-  const fl = new THREE.Mesh(BOX, MAT.flame); fl.scale.set(0.2, 0.2, 0.2); fl.position.y = 0.4; g.add(fl);
+  const fl = new THREE.Mesh(BOX, flameMat(theme.flame)); fl.scale.set(0.2, 0.2, 0.2); fl.position.y = 0.4; g.add(fl);
   g.position.set(x, 3, z); g.rotation.z = ry * 0.3;
-  const light = new THREE.PointLight(0xffa040, 1.15, 10); light.position.set(x, 3.6, z);
+  const light = new THREE.PointLight(theme.light, 1.15, 10); light.position.set(x, 3.6, z);
+  light.userData.base = 1.15 * (theme.power || 1);
   return [g, light];
 }
 function chain(x, z, length = 2.4) {
@@ -198,12 +272,13 @@ function chain(x, z, length = 2.4) {
   g.position.set(x, 0, z);
   return g;
 }
-function hangingLamp(x, z) {
+function hangingLamp(x, z, theme) {
   const g = new THREE.Group();
   const cap = new THREE.Mesh(BOX, MAT.bars); cap.scale.set(0.35, 0.12, 0.35); cap.position.y = 3.45; g.add(cap);
-  const glow = new THREE.Mesh(BOX, MAT.flame); glow.scale.set(0.22, 0.3, 0.22); glow.position.y = 3.1; g.add(glow);
-  const light = new THREE.PointLight(0xff8a35, 0.95, 9);
-  light.position.set(0, 3.1, 0);
+  const glow = new THREE.Mesh(BOX, flameMat(theme.flame)); glow.scale.set(0.22, 0.3, 0.22); glow.position.y = 3.1; g.add(glow);
+  const light = new THREE.PointLight(theme.light, 0.95, 9);
+  light.position.set(x, 3.1, z);
+  light.userData.base = 0.95 * (theme.power || 1);
   g.position.set(x, 0, z);
   g.userData.light = light;
   return [g, light];
@@ -212,14 +287,33 @@ function hangingLamp(x, z) {
 function buildRoom(kind, info) {
   if (roomGroup) { scene.remove(roomGroup); roomGroup.traverse(o => { if (o.geometry && o.geometry !== BOX) o.geometry.dispose(); if (o.material && o.material.map && o.material.userData.temp) { o.material.map.dispose(); o.material.dispose(); } }); }
   const grp = new THREE.Group();
-  const floor = [], walls = [];
-  for (let x = -8; x <= 8; x++) for (let z = -6; z <= 6; z++) floor.push([x, -1, z]);
+  const themeName = pickTheme(kind); lastTheme = themeName;
+  const T = THEMES[themeName];
+  ambient.color.setHex(T.ambient[0]); ambient.intensity = T.ambient[1];
+  scene.fog.color.setHex(T.fog); scene.background.setHex(T.fog);
+
+  // Blöcke nach Textur sammeln
+  const byMat = {};
+  const put = (key, x, y, z) => (byMat[key] || (byMat[key] = [])).push([x, y, z]);
+  const wallMat = (y, side) => y === 6 && T.top ? T.top : y === 0 && T.base ? T.base : side && T.side && y >= 1 && y <= 4 ? T.side : T.wall;
+  for (let x = -8; x <= 8; x++) for (let z = -6; z <= 6; z++) put(T.lava && Math.abs(x) === 8 ? 'lava' : T.floor, x, -1, z);
   const openNorth = x => kind === 'question' ? DOORS.some(d => Math.abs(x - d) <= 1) : kind === 'golden' ? Math.abs(x) <= 1 : false;
-  for (let x = -9; x <= 9; x++) for (let y = 0; y < 7; y++) if (!(y < 4 && openNorth(x))) walls.push([x, y, -7]);
-  for (let z = -7; z <= 7; z++) for (let y = 0; y < 7; y++) { walls.push([-9, y, z]); walls.push([9, y, z]); }
-  for (let x = -9; x <= 9; x++) for (let y = 0; y < 2; y++) if (Math.abs(x) > 1) walls.push([x, y, 7]); // niedrige Südwand
-  grp.add(blocks(floor, kind === 'monster' ? MAT.cobble : MAT.planks));
-  grp.add(blocks(walls, MAT.stone));
+  for (let x = -9; x <= 9; x++) for (let y = 0; y < 7; y++) if (!(y < 4 && openNorth(x))) put(wallMat(y, false), x, y, -7);
+  for (let z = -7; z <= 7; z++) for (let y = 0; y < 7; y++) { put(wallMat(y, true), -9, y, z); put(wallMat(y, true), 9, y, z); }
+  for (let x = -9; x <= 9; x++) for (let y = 0; y < 2; y++) if (Math.abs(x) > 1) put(T.base || T.wall, x, y, 7); // niedrige Südwand
+  for (const key in byMat) grp.add(blocks(byMat[key], MAT[key]));
+
+  if (T.carpet) {
+    const c = plane(3, 13, MAT.carpetLong, 0, 0.01, 0); c.rotation.x = -Math.PI / 2; grp.add(c);
+  }
+  if (T.banners) {
+    for (const [x, ry] of [[-8.48, Math.PI / 2], [8.48, -Math.PI / 2]]) for (const [i, z] of [[0, -5], [1, 5]]) {
+      const b = plane(1.4, 2.8, clothMat(T.banners[i]), x, 3.6, z, ry);
+      grp.add(b);
+      const stripe = plane(1.4, 0.3, clothMat(T.banners[1 - i]), x + Math.sign(-x) * 0.01, 4.4, z, ry);
+      grp.add(stripe);
+    }
+  }
 
   const tmp = map => { const m = new THREE.MeshLambertMaterial({ map }); m.userData.temp = true; return m; };
   // Schild über den Türen
@@ -256,11 +350,11 @@ function buildRoom(kind, info) {
     if (info.locked) { const b = barsMesh(3, 2.2); b.position.set(0, 0, ZS + 0.1); grp.add(b); grp.userData.backBars = b; }
   }
   // Fackeln
-  for (const z of [-3, 3]) for (const [x, s] of [[-8.4, 1], [8.4, -1]]) { const [t, l] = torch(x, z, s); grp.add(t, l); }
+  for (const z of [-3, 3]) for (const [x, s] of [[-8.4, 1], [8.4, -1]]) { const [t, l] = torch(x, z, s, T); grp.add(t, l); }
   // Ketten und hängende Lampen sorgen für eine dunklere, bedrohlichere Silhouette.
   for (const x of [-6, 0, 6]) grp.add(chain(x, -6.85, x === 0 ? 1.8 : 2.4));
   for (const [x, s] of [[-8.3, 1], [8.3, -1]]) {
-    const [lamp, light] = hangingLamp(x, 0);
+    const [lamp, light] = hangingLamp(x, 0, T);
     lamp.rotation.z = s * 0.08;
     grp.add(lamp, light);
   }
@@ -542,7 +636,7 @@ function render(dt) {
   });
   // Fackeln und Lampen flackern.
   if (roomGroup) {
-    roomGroup.children.forEach(o => { if (o.isPointLight) o.intensity = 0.9 + Math.random() * 0.45; });
+    roomGroup.children.forEach(o => { if (o.isPointLight) o.intensity = (o.userData.base || 1) * (0.85 + Math.random() * 0.35); });
   }
 
   // Minecraft-artige Third-Person-Kamera: immer südlich gegenüber den Türen.
