@@ -264,8 +264,10 @@ function wrap(g, text, maxW) {
 
 // ---------- Szene ----------
 const view = $('view');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+// Touch-Geräte: weniger Pixel und kein Antialiasing – schont GPU und Akku, im Pixel-Look kaum sichtbar.
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(TOUCH ? 1.5 : 2, devicePixelRatio));
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080910);
@@ -273,8 +275,19 @@ scene.fog = new THREE.Fog(0x080910, 18, 34);
 const camera = new THREE.PerspectiveCamera(55, 4 / 3, 0.1, 100);
 const ambient = new THREE.AmbientLight(0xffffff, 0.2); scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xffe6c0, 0.2); sun.position.set(4, 12, 8); scene.add(sun);
-function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
+// Der Blickwinkel richtet sich nach der Breite: Auch im schmalen Hochformat sollen alle 4 Türen ins Bild passen.
+const MIN_HFOV = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(55 / 2)) * 4 / 3); // so breit wie 55° bei 4:3
+function resize() {
+  const r = view.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height;
+  const needed = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(MIN_HFOV / 2) / camera.aspect));
+  camera.fov = Math.min(80, Math.max(55, needed));
+  camera.updateProjectionMatrix();
+}
 addEventListener('resize', resize);
+new ResizeObserver(resize).observe(view);
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 let roomGroup = null;
@@ -547,7 +560,7 @@ function newQuestion() {
 function showQuestionRoom() {
   const R = G.room;
   if (R.golden) { buildRoom('golden'); setPrompt('🏆 Ab durch die goldene Tür!'); }
-  else { buildRoom('question', R); setPrompt(R.prompt); }
+  else { buildRoom('question', { ...R, prompt: `${G.idx + 1}/${G.total} · ${R.prompt}` }); setPrompt(R.prompt); }
 }
 function clearMonsters() { if (G) for (const m of G.monsters) scene.remove(m.mesh); }
 
@@ -733,6 +746,28 @@ function swing() {
 }
 
 // ---------- Darstellung ----------
+const camGoal = new THREE.Vector3(), camLook = new THREE.Vector3(), lookAt = new THREE.Vector3(0, 1.25, 0);
+const TOUCH_PITCH = 0.34;
+const probe = new THREE.Vector3(), toTop = new THREE.Vector3(), toFeet = new THREE.Vector3();
+// Sucht die nächste Kameraposition hinter dem Ritter, bei der Schild + Türen (ganze Nordwand) und der Ritter ins Bild passen.
+// Die Kamera zielt dabei auf die Winkelhalbierende zwischen Schild-Oberkante und den Füßen des Ritters.
+function fitCamera(pitch, outPos, outLook) {
+  const savedPos = camera.position.clone(), savedRot = camera.quaternion.clone();
+  const px = player.x * 0.25;
+  const pts = [[-7.6, 0, ZN], [7.6, 0, ZN], [-7.6, 6.7, ZN], [7.6, 6.7, ZN], [player.x, 0, player.z], [player.x, 2.3, player.z]];
+  let d = 3.5;
+  for (; d < 26; d += 0.25) {
+    camera.position.set(px, 1.5 + Math.sin(pitch) * d, player.z + Math.cos(pitch) * d);
+    toTop.set(0, 6.7, ZN).sub(camera.position).normalize();
+    toFeet.set(player.x, 0, player.z).sub(camera.position).normalize();
+    outLook.copy(toTop).add(toFeet).normalize().multiplyScalar(10).add(camera.position);
+    camera.lookAt(outLook); camera.updateMatrixWorld();
+    if (pts.every(([x, y, z]) => { probe.set(x, y, z).project(camera); return probe.z < 1 && Math.abs(probe.x) <= 0.95 && Math.abs(probe.y) <= 0.93; })) break;
+  }
+  outPos.copy(camera.position);
+  camera.position.copy(savedPos); camera.quaternion.copy(savedRot); camera.updateMatrixWorld();
+}
+
 function render(dt) {
   // Ritter
   knight.position.set(player.x, 0, player.z);
@@ -768,23 +803,38 @@ function render(dt) {
   }
 
   // Minecraft-artige Third-Person-Kamera: immer südlich gegenüber den Türen.
-  const distance = doorOpening ? 7.5 : 8.5;
-  const horizontal = Math.cos(cameraPitch) * distance;
-  const focus = doorOpening ? doorOpening.door.position : player;
-  const cx = focus.x;
-  const cz = focus.z + horizontal;
-  const cy = (doorOpening ? 2.5 : 1.5) + Math.sin(cameraPitch) * distance;
-  camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
-  camera.lookAt(focus.x, doorOpening ? 2.5 : 1.25, focus.z);
+  const k = Math.min(1, dt * 7);
+  if (TOUCH && mode === 'room' && !doorOpening) {
+    // Handy/Tablet im Frage-Raum: Kamera so nah wie möglich, aber Schild, alle Türen und Ritter müssen ins Bild.
+    fitCamera(TOUCH_PITCH, camGoal, camLook);
+    scene.fog.near = 26; scene.fog.far = 44; // Türen nicht im Nebel verlieren
+  } else {
+    // Hochformat: weiter weg, steiler und näher an der Raummitte.
+    const narrow = Math.max(0, Math.min(1, (1.25 - camera.aspect) / 0.75)); // 0 = quer, 1 = schmal hoch
+    const distance = (doorOpening ? 7.5 : 8.5) * (TOUCH ? 0.72 : 1) * (1 + narrow * 0.4);
+    const pitch = cameraPitch - (TOUCH ? 0.1 : 0) + narrow * 0.15;
+    scene.fog.near = 18 + narrow * 6; scene.fog.far = 34 + narrow * 6;
+    const focus = doorOpening ? doorOpening.door.position : player;
+    const cx = focus.x * (1 - narrow * 0.5);
+    camGoal.set(cx, (doorOpening ? 2.5 : 1.5) + Math.sin(pitch) * distance, focus.z + Math.cos(pitch) * distance);
+    camLook.set(cx, doorOpening ? 2.5 : 1.25, focus.z - narrow * 2);
+  }
+  camera.position.lerp(camGoal, k);
+  lookAt.lerp(camLook, k);
+  camera.lookAt(lookAt);
   renderer.render(scene, camera);
   placeBubble();
 }
 
+function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
 function hud() {
-  if (!G || mode === 'menu') { $('hudLeft').textContent = 'Vokabel-Burg'; $('hudRight').textContent = muted ? '🔇' : ''; return; }
-  const t = (mode === 'won' ? G.end : pausedAt || performance.now()) - G.start;
-  $('hudLeft').textContent = `Tür ${Math.min(G.idx + 1, G.total)}/${G.total} · Fehler ${G.errors}`;
-  $('hudRight').textContent = `${muted ? '🔇 ' : ''}⏱ ${fmt(t)}`;
+  const playing = mode === 'room' || mode === 'monster';
+  setText($('muteBtn'), muted ? '🔇' : '🔊');
+  $('pauseBtn').classList.toggle('hidden', !playing);
+  $('swingBtn').classList.toggle('hidden', !TOUCH || mode !== 'monster' || !!pausedAt);
+  $('time').classList.toggle('hidden', !playing);
+  if (!playing) return;
+  setText($('time'), `⏱ ${fmt((pausedAt || performance.now()) - G.start)}`);
 }
 
 let last = performance.now();
@@ -850,6 +900,23 @@ renderer.domElement.addEventListener('pointerup', () => {
   pointerStart = null;
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+// Touch-Buttons: Ton, Pause, Schwert
+$('muteBtn').addEventListener('click', e => { muted = !muted; e.currentTarget.blur(); });
+$('pauseBtn').addEventListener('click', e => { if (mode === 'room' || mode === 'monster') openQuit(); e.currentTarget.blur(); });
+$('swingBtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (mode !== 'monster' || pausedAt) return;
+  // Zielhilfe: zum nächsten Monster in Reichweite drehen, dann zuschlagen.
+  let best = null, bd = 2.8;
+  for (const m of G.monsters) { if (m.dying) continue; const d = Math.hypot(m.x - player.x, m.z - player.z); if (d < bd) { bd = d; best = m; } }
+  if (best) { const d = bd || 1; player.fx = (best.x - player.x) / d; player.fz = (best.z - player.z) / d; }
+  swing();
+});
+// App im Hintergrund (Anruf, Tab gewechselt): Spiel anhalten, Uhr stoppt.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (mode === 'room' || mode === 'monster') && G) openQuit();
+});
 
 // ---------- Menü ----------
 let selDir = 'de-en', selCount = null;
