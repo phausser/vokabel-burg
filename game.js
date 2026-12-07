@@ -160,7 +160,7 @@ const MAT = {};
 for (const k in CANV) MAT[k] = new THREE.MeshLambertMaterial({ map: texFrom(CANV[k]) });
 MAT.dark = new THREE.MeshBasicMaterial({ color: 0x050505 });
 MAT.bars = new THREE.MeshLambertMaterial({ color: 0x444444 });
-MAT.blade = new THREE.MeshPhongMaterial({ color: 0xdfe6ef, specular: 0xffffff, shininess: 120, emissive: 0x3a4048 });
+MAT.blade = new THREE.MeshPhongMaterial({ color: 0xb8bdc4, specular: 0xffffff, shininess: 110, emissive: 0x4c5158 });
 MAT.flame = new THREE.MeshBasicMaterial({ color: 0xffc030 });
 MAT.lava = new THREE.MeshBasicMaterial({ map: texFrom(CANV.lava) });
 MAT.crystal = new THREE.MeshLambertMaterial({ color: 0xb98cf0, emissive: 0x5a2a99 });
@@ -209,7 +209,7 @@ const flameMat = color => flameMats[color] || (flameMats[color] = new THREE.Mesh
 const clothMats = {};
 const clothMat = color => clothMats[color] || (clothMats[color] = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
 // Glänzendes Metall: Phong mit Glanzlicht, damit die Rüstung auch ohne Spiegel-Umgebung metallisch wirkt.
-MAT.iron = new THREE.MeshPhongMaterial({ map: texFrom(CANV.iron), color: 0xc4ccd8, specular: 0xffffff, shininess: 90, emissive: 0x2a2f38 });
+MAT.iron = new THREE.MeshPhongMaterial({ map: texFrom(CANV.iron), color: 0xa4a9b1, specular: 0xffffff, shininess: 70, emissive: 0x42464d });
 MAT.plume = new THREE.MeshLambertMaterial({ color: 0xdd3333 });
 MAT.legs = new THREE.MeshLambertMaterial({ color: 0x4a4a55 });
 
@@ -429,6 +429,9 @@ function buildRoom(kind, info) {
   scene.add(grp); roomGroup = grp;
 }
 
+// Weißes Licht vor dem Ritter, damit die Rüstung in jedem Raum grau-metallisch glänzt
+const knightLight = new THREE.PointLight(0xffffff, 0.7, 4.5); scene.add(knightLight);
+
 // ---------- Ritter ----------
 function part(mat, sx, sy, sz, x, y, z, parent) {
   const m = new THREE.Mesh(BOX, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); parent.add(m); return m;
@@ -479,9 +482,43 @@ let target = null;
 let toastT = 0;
 let cameraPitch = 0.42;
 let pointerStart = null;
+let pausedAt = 0;      // > 0, solange die Beenden-Abfrage offen ist
+let bubble = null;     // { t, m } Sprechblase über einem Monster
 
 function setPrompt(t) { $('prompt').textContent = t; }
 function toast(text, color, t = 1.6) { const el = $('toast'); el.textContent = text; el.style.color = color; el.classList.remove('hidden'); toastT = t; }
+function showBubble(answer, monster) {
+  const el = $('bubble'); el.replaceChildren();
+  const bad = document.createElement('div'); bad.className = 'bad'; bad.textContent = 'Falsch!';
+  const hint = document.createElement('div'); hint.textContent = 'Richtig wäre: ';
+  const ans = document.createElement('span'); ans.className = 'ans'; ans.textContent = answer; hint.append(ans);
+  el.append(bad, hint);
+  bubble = { t: 4.5, m: monster };
+}
+function hideBubble() { bubble = null; $('bubble').classList.add('hidden'); }
+function placeBubble() {
+  if (!bubble || !G) return;
+  if (bubble.m.dying) bubble.m = G.monsters.find(m => !m.dying);
+  if (!bubble.m || bubble.t <= 0) return hideBubble();
+  const v = new THREE.Vector3(bubble.m.x, bubble.m.mesh.position.y + 0.55, bubble.m.z).project(camera);
+  const r = renderer.domElement.getBoundingClientRect(), el = $('bubble');
+  el.classList.remove('hidden');
+  const half = el.offsetWidth / 2 + 4;
+  el.style.left = `${Math.max(half, Math.min(r.width - half, (v.x + 1) / 2 * r.width))}px`;
+  el.style.top = `${Math.max(el.offsetHeight + 18, (1 - v.y) / 2 * r.height)}px`;
+}
+function openQuit() {
+  if (pausedAt) return;
+  pausedAt = performance.now(); target = null;
+  for (const k in keys) keys[k] = false;
+  $('quit').classList.remove('hidden');
+}
+function closeQuit(quit) {
+  if (!pausedAt) return;
+  $('quit').classList.add('hidden');
+  const paused = performance.now() - pausedAt; pausedAt = 0;
+  if (quit) showMenu(); else if (G) G.start += paused;
+}
 function fade() { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = 0; }); }
 
 function newQuestion() {
@@ -537,7 +574,7 @@ function enterDoorAfterOpening(i) {
     buildRoom('monster', { signText: `Besiege ${G.errors} Monster!`, locked: true });
     setPrompt(`⚔ Besiege ${G.errors} Monster!`);
     Object.assign(player, { x: 0, z: 5.5, fx: 0, fz: -1 }); target = null;
-    toast(`Falsch! Richtig wäre: ${R.answers[R.correct]}`, '#f77', 3);
+    showBubble(R.answers[R.correct], G.monsters[0]);
   }
 }
 function leaveMonsterRoom() {
@@ -545,7 +582,7 @@ function leaveMonsterRoom() {
   openDoor(0, enterNextRoom);
 }
 function enterNextRoom() {
-  fade(); clearMonsters(); G.monsters = [];
+  fade(); clearMonsters(); G.monsters = []; hideBubble();
   G.idx++;
   mode = 'room';
   newQuestion(); showQuestionRoom();
@@ -567,6 +604,8 @@ function win() {
 function update(dt) {
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.add('hidden');
   if (mode !== 'room' && mode !== 'monster') return;
+  if (pausedAt) return;
+  if (bubble) bubble.t -= dt;
   if (doorOpening) {
     doorOpening.progress += dt / 0.38;
     doorOpening.door.userData.pivot.rotation.y =
@@ -677,6 +716,7 @@ function swing() {
 function render(dt) {
   // Ritter
   knight.position.set(player.x, 0, player.z);
+  knightLight.position.set(player.x, 2.6, player.z + 1.6);
   const targetRot = Math.atan2(player.fx, player.fz);
   let dr = targetRot - knight.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
   knight.rotation.y += dr * Math.min(1, dt * 14);
@@ -717,11 +757,12 @@ function render(dt) {
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
   camera.lookAt(focus.x, doorOpening ? 2.5 : 1.25, focus.z);
   renderer.render(scene, camera);
+  placeBubble();
 }
 
 function hud() {
   if (!G || mode === 'menu') { $('hudLeft').textContent = 'Vokabel-Burg'; $('hudRight').textContent = muted ? '🔇' : ''; return; }
-  const t = (mode === 'won' ? G.end : performance.now()) - G.start;
+  const t = (mode === 'won' ? G.end : pausedAt || performance.now()) - G.start;
   $('hudLeft').textContent = `Tür ${Math.min(G.idx + 1, G.total)}/${G.total} · Fehler ${G.errors}`;
   $('hudRight').textContent = `${muted ? '🔇 ' : ''}⏱ ${fmt(t)}`;
 }
@@ -736,12 +777,16 @@ function loop(now) {
 // ---------- Eingabe ----------
 addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (pausedAt) {
+    if (e.repeat) return;
+    if (e.code === 'Escape' || e.code === 'KeyN') closeQuit(false);
+    else if (e.code === 'Enter' || e.code === 'KeyJ') closeQuit(true);
+    return;
+  }
   keys[e.code] = true;
   if (e.code === 'Space' && !e.repeat) swing();
   if (e.code === 'KeyM') muted = !muted;
-  if (e.code === 'Escape' && !e.repeat && (mode === 'room' || mode === 'monster')) {
-    if (confirm('Spiel wirklich beenden?')) showMenu();
-  }
+  if (e.code === 'Escape' && !e.repeat && (mode === 'room' || mode === 'monster')) openQuit();
   if (e.code === 'Enter' && (mode === 'menu' || mode === 'won')) mode === 'menu' ? $('startBtn').click() : showMenu();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -757,7 +802,7 @@ function floorPoint(e) {
 }
 let pointerDown = false;
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (mode !== 'room' && mode !== 'monster') return;
+  if ((mode !== 'room' && mode !== 'monster') || pausedAt) return;
   pointerDown = true;
   pointerStart = { x: e.clientX, y: e.clientY, event: e, moved: false };
   renderer.domElement.setPointerCapture(e.pointerId);
@@ -802,7 +847,9 @@ $('dirGroup').addEventListener('click', e => { const d = e.target.closest('[data
 $('countGroup').addEventListener('click', e => { const d = e.target.closest('[data-n]'); if (d) { selCount = +d.dataset.n; renderMenu(); } });
 $('startBtn').addEventListener('click', () => { if (N >= 4) startGame(selDir, selCount); });
 $('againBtn').addEventListener('click', showMenu);
-function showMenu() { mode = 'menu'; $('end').classList.add('hidden'); $('menu').classList.remove('hidden'); setPrompt(''); renderMenu(); }
+$('quitNo').addEventListener('click', () => closeQuit(false));
+$('quitYes').addEventListener('click', () => closeQuit(true));
+function showMenu() { hideBubble(); mode = 'menu'; $('end').classList.add('hidden'); $('menu').classList.remove('hidden'); setPrompt(''); renderMenu(); }
 
 // Start: Hintergrund-Raum für das Menü
 buildRoom('golden'); setPrompt('');

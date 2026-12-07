@@ -37,13 +37,22 @@
   .best { color: #ffd84a; font-size: 20px; }
   .small { font-size: 14px; color: #aaa; }
   .err { color: #ff7070; }
+  #quit { z-index: 5; }
+  #quit h1 { font-size: clamp(24px, 5vw, 42px); }
+  /* Sprechblase über einem Monster */
+  #bubble { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 14px)); max-width: min(280px, 70%); padding: 8px 12px 10px;
+    background: #fff; color: #222; border: 3px solid #000; box-shadow: inset -3px -3px 0 #c8c8c8; text-align: center; pointer-events: none;
+    font-family: "Pixelify Sans", monospace; font-size: clamp(14px, 2vw, 18px); line-height: 1.3; }
+  #bubble::after { content: ""; position: absolute; left: 50%; bottom: -14px; margin-left: -7px; border: 7px solid transparent; border-top: 9px solid #000; border-bottom: 0; }
+  #bubble .bad { color: #c62828; font-weight: 700; }
+  #bubble .ans { font-weight: 700; color: #1b5e20; }
 </style>
 </head>
 <body>
 <div id="wrap">
   <div id="hud"><span id="hudLeft">Vokabel-Burg</span><span id="hudRight"></span></div>
   <div id="prompt"></div>
-  <div id="view"><div id="fade"></div><div id="toast" class="hidden"></div></div>
+  <div id="view"><div id="fade"></div><div id="toast" class="hidden"></div><div id="bubble" class="hidden"></div></div>
 
   <div id="menu" class="overlay">
     <h1>⚔ VOKABEL-BURG ⚔</h1>
@@ -57,6 +66,16 @@
     <div class="best" id="bestInfo"></div>
     <button id="startBtn">START</button>
     <div class="small">Laufen: Pfeile/WASD · Hauen: Leertaste · Ton: M · Menü: Esc · Tablet: tippen</div>
+  </div>
+
+  <div id="quit" class="overlay hidden">
+    <h1>Spiel beenden?</h1>
+    <div class="small">Die Uhr ist angehalten.</div>
+    <div class="group">
+      <button id="quitNo" class="opt sel">WEITERSPIELEN</button>
+      <button id="quitYes">BEENDEN</button>
+    </div>
+    <div class="small">Esc = weiterspielen · Enter = beenden</div>
   </div>
 
   <div id="end" class="overlay hidden">
