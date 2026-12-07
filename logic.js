@@ -12,6 +12,14 @@
     return pairs;
   }
 
+  // Fingerabdruck einer Vokabelliste (FNV-1a, 32 Bit). Reihenfolge egal, Inhalt nicht.
+  function vocabHash(pairs) {
+    const text = pairs.map(p => `${p.src}\u0000${p.de}`).sort().join('\u0001');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
   // Liest die Strings des Arrays aus einer Vokabeldatei (`const vocabulary = [ … ]`),
   // ohne sie auszuführen. Kommentare zählen nicht.
   function parseVocabularySource(text) {
@@ -370,7 +378,7 @@
     return { prompt: q[qk], answers, correct: answers.indexOf(correct) };
   }
 
-  const api = { parsePairs, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion };
+  const api = { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

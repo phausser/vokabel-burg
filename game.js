@@ -8,7 +8,7 @@ const MAX_MONSTERS = 5;           // mehr Monster pro Fehler-Raum gibt es nicht
 const $ = id => document.getElementById(id);
 
 // ---------- Vokabeln ----------
-const { parsePairs, parseVocabularySource, shuffle, fmt, countOptions, makeQuestion } = Logic;
+const { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, makeQuestion } = Logic;
 // Englisch kommt per <script> (globales `vocabulary`). Französisch wird als Text geladen und nur
 // ausgelesen, weil beide Dateien `const vocabulary` anlegen und sich sonst in die Quere kämen.
 const FR_URL = 'https://phausser.github.io/vokabeln/script/vocabulair-1.js';
@@ -27,8 +27,14 @@ const pairsFor = dir => VOCAB[langOf(dir)].pairs;
 // ---------- Hilfen ----------
 const rnd = (a, b) => a + Math.random() * (b - a);
 const bestKey = (dir, count) => `vokabelburg-best-${dir}-${count}`;
-const getBest = (dir, count) => { try { const v = localStorage.getItem(bestKey(dir, count)); return v ? +v : null; } catch { return null; } };
-const setBest = (dir, count, ms) => { try { localStorage.setItem(bestKey(dir, count), String(ms)); } catch { /* Speicher nicht verfügbar */ } };
+// Bestzeit gilt nur für die Vokabelliste, mit der sie erspielt wurde ({ ms, hash }).
+const getBest = (dir, count) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(bestKey(dir, count)));
+    return v && v.hash === vocabHash(pairsFor(dir)) ? v.ms : null;
+  } catch { return null; }
+};
+const setBest = (dir, count, ms) => { try { localStorage.setItem(bestKey(dir, count), JSON.stringify({ ms, hash: vocabHash(pairsFor(dir)) })); } catch { /* Speicher nicht verfügbar */ } };
 
 // ---------- Sound (WebAudio, 8-Bit) ----------
 let ac = null, muted = false;

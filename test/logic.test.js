@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parsePairs, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion } = require('../logic.js');
+const { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion } = require('../logic.js');
 
 const SAMPLE = [
   'huge', 'riesig, sehr groß',
@@ -137,4 +137,12 @@ test('französische Schreibweise: typische Fehler kommen vor', () => {
   assert.ok(all('là-bas').has('la-bas'));
   assert.ok(all('ou').has('où'));
   assert.ok(all("C'est nul!").has("C'et nul!"));
+});
+
+test('vocabHash: gleiche Vokabeln gleicher Hash, Änderung anderer Hash', () => {
+  const a = [{ src: 'dog', de: 'Hund' }, { src: 'cat', de: 'Katze' }];
+  assert.equal(vocabHash(a), vocabHash([...a].reverse()));
+  assert.notEqual(vocabHash(a), vocabHash([{ src: 'dog', de: 'Hund' }, { src: 'cat', de: 'Kater' }]));
+  assert.notEqual(vocabHash(a), vocabHash(a.slice(0, 1)));
+  assert.match(vocabHash([]), /^[0-9a-f]{8}$/);
 });
