@@ -60,10 +60,11 @@ test('makeQuestion: Schreibweise bietet drei ähnliche Fehler an', () => {
   const pairs = parsePairs(['enough', 'genug', 'piece', 'Stück', 'zoo', 'Zoo', 'coffee', 'Kaffee']);
   for (const q of pairs) {
     const r = makeQuestion(pairs, q, 'en-spelling');
-    assert.equal(r.prompt, q.en);
+    assert.equal(r.prompt, q.de);
     assert.equal(r.answers.length, 4);
     assert.equal(new Set(r.answers).size, 4);
     assert.equal(r.answers[r.correct], q.en);
     assert.equal(spellingVariants(q.en).length, 3);
   }
+  assert.ok(!spellingVariants('note').includes('nnote'));
 });

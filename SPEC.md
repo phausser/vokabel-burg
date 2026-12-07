@@ -15,7 +15,7 @@ Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Origi
 - Die Reihenfolge ist zufällig. In einer Runde kommt keine Vokabel doppelt dran.
 
 ## Frage-Raum
-- Oben auf einem Schild steht die Vokabel, darunter sind 4 Türen mit je einer Antwort. Genau eine ist richtig.
+- Oben auf einem Schild steht die deutsche Vokabel, darunter sind 4 Türen mit je einer Antwort. Genau eine ist richtig.
 - Im Modus **Englische Schreibweise** sind drei Antworten leicht abgewandelte Schreibfehler der englischen Vokabel (z. B. vertauschte Buchstaben oder `ie`/`y`).
 - In den Übersetzungsmodi sind die 3 falschen Antworten zufällige andere Vokabeln aus der Liste, ohne Dubletten.
 - Unten ist die Tür, durch die man gekommen ist. Sie bleibt offen (nur Deko).

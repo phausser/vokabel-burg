@@ -71,39 +71,77 @@
 
   function spellingVariants(word, rand = Math.random) {
     const variants = new Set();
+    const ordered = [];
     const add = value => {
-      if (value && value !== word) variants.add(value);
+      if (value && value !== word && !variants.has(value)) {
+        variants.add(value);
+        ordered.push(value);
+      }
     };
     const replace = (pattern, replacement) => add(word.replace(pattern, replacement));
+    const rules = [
+      [/gh/gi, match => match[1] + match[0]], // night -> niht
+      [/ie/gi, 'y'], [/y/gi, 'ie'], [/ei/gi, 'ie'],
+      [/ph/gi, 'f'], [/f/gi, 'ph'],
+      [/th/gi, 't'], [/t(?=[aeiou])/gi, 'th'],
+      [/w/gi, 'v'], [/v/gi, 'w'],
+      [/c/gi, 'k'], [/k/gi, 'c'],
+      [/qu/gi, 'kw'], [/oo/gi, 'u'], [/ea/gi, 'e'],
+      [/e$/i, ''],
+    ];
+    rules.forEach(([pattern, replacement]) => replace(pattern, replacement));
 
-    replace(/gh/gi, match => match[1] + match[0]);
-    replace(/ie/gi, 'y');
-    replace(/y/gi, 'ie');
-    replace(/s/gi, match => match === match.toUpperCase() ? 'Z' : 'z');
-    replace(/z/gi, match => match === match.toUpperCase() ? 'S' : 's');
-    replace(/ph/gi, match => match === match.toUpperCase() ? 'F' : 'f');
-    replace(/f/gi, match => match === match.toUpperCase() ? 'PH' : 'ph');
-    replace(/ck/gi, 'k');
-    replace(/k/gi, 'ck');
-    replace(/([a-z])\1/i, '$1');
-    replace(/([a-z])/i, '$1$1');
-
+    const replaceAt = (index, replacement) => {
+      const original = word[index];
+      const value = original === original.toUpperCase() ? replacement.toUpperCase() : replacement;
+      add(word.slice(0, index) + value + word.slice(index + 1));
+    };
+    // Typische Lautverwechslungen eines deutschen Englischlernenden.
+    const confusions = {
+      a: ['e'], e: ['a', 'i'], i: ['e', 'y'], o: ['u'], u: ['o'],
+      s: ['z', 'th'], z: ['s'], c: ['k'], k: ['c'], f: ['v'], v: ['w'],
+      w: ['v'], t: ['d', 'th'], d: ['t'], g: ['k'], p: ['b'], b: ['p'],
+      m: ['n'], n: ['m'],
+    };
+    replace(/ss/gi, 'th');
     const chars = Array.from(word);
-    for (let i = 0; i + 1 < chars.length; i++) {
-      if (/\p{L}/u.test(chars[i]) && /\p{L}/u.test(chars[i + 1])) {
-        const swapped = [...chars];
-        [swapped[i], swapped[i + 1]] = [swapped[i + 1], swapped[i]];
-        add(swapped.join(''));
+    for (const [i, char] of chars.entries()) {
+      if ('aeiouy'.includes(char.toLowerCase())) {
+        for (const replacement of confusions[char.toLowerCase()] || []) replaceAt(i, replacement);
+      }
+    }
+    for (const [i, char] of chars.entries()) {
+      if (!'aeiouy'.includes(char.toLowerCase())) {
+        for (const replacement of confusions[char.toLowerCase()] || []) replaceAt(i, replacement);
       }
     }
 
-    // Auch sehr kurze Wörter bekommen drei unterscheidbare Auswahlmöglichkeiten.
-    for (const suffix of ['e', 's', 'y', 'ing']) add(word + suffix);
-    for (const candidate of [...variants]) {
-      if (variants.size >= 3) break;
-      add(candidate.slice(0, -1));
+    // Ein ausgelassener Buchstabe ist ein plausibler Fallback für kurze Wörter.
+    for (let i = word.length - 1; i >= 0; i--) {
+      if (/\p{L}/u.test(word[i])) add(word.slice(0, i) + word.slice(i + 1));
     }
-    return shuffle([...variants], rand).slice(0, 3);
+    if (variants.size < 3) {
+      for (const suffix of ['e', 's', 'y']) {
+        add(word + suffix);
+        if (variants.size >= 3) break;
+      }
+    }
+    const selected = [];
+    const addSelected = candidate => {
+      if (candidate && !selected.includes(candidate)) selected.push(candidate);
+    };
+    const short = ordered.filter(candidate => candidate.length < word.length);
+    const same = ordered.filter(candidate => candidate.length === word.length);
+    const long = ordered.filter(candidate => candidate.length > word.length);
+    addSelected(short[0]);
+    addSelected(same[0]);
+    addSelected(same[1]);
+    addSelected(long.at(-1));
+    for (const candidate of ordered) {
+      if (selected.length >= 3) break;
+      addSelected(candidate);
+    }
+    return shuffle(selected.slice(0, 3), rand);
   }
 
   // Frage mit 4 Antworten (1 richtig, 3 verschiedene falsche).
@@ -111,7 +149,7 @@
     if (dir === 'en-spelling') {
       const correct = q.en;
       const answers = shuffle([correct, ...spellingVariants(correct, rand)], rand);
-      return { prompt: q.en, answers, correct: answers.indexOf(correct) };
+      return { prompt: q.de, answers, correct: answers.indexOf(correct) };
     }
     const [qk, ak] = dir === 'de-en' ? ['de', 'en'] : ['en', 'de'];
     const correct = q[ak];
