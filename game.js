@@ -175,6 +175,7 @@ function doorMesh(text, color, bgCanvas = CANV.wood) {
   pivot.position.set(-1.5, 0, 0);
   g.add(pivot);
   g.userData.pivot = pivot;
+  g.userData.openDirection = 1;
   return g;
 }
 function torch(x, z, ry) {
@@ -406,7 +407,8 @@ function update(dt) {
   if (mode !== 'room' && mode !== 'monster') return;
   if (doorOpening) {
     doorOpening.progress += dt / 0.38;
-    doorOpening.door.userData.pivot.rotation.y = -Math.min(1, doorOpening.progress) * Math.PI / 2;
+    doorOpening.door.userData.pivot.rotation.y =
+      doorOpening.door.userData.openDirection * Math.min(1, doorOpening.progress) * Math.PI / 2;
     if (doorOpening.progress >= 1) {
       const opening = doorOpening.onOpen;
       doorOpening = null;

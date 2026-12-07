@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { parsePairs, shuffle, fmt, countOptions, makeQuestion } = require('../logic.js');
+const { parsePairs, shuffle, fmt, countOptions, spellingVariants, makeQuestion } = require('../logic.js');
 
 function loadVocabulary() {
   const src = fs.readFileSync(path.join(__dirname, '..', 'vocabulary-access-3.js'), 'utf8');
@@ -25,12 +25,12 @@ test('parsePairs trimmt und ignoriert leere/unvollständige Paare', () => {
 });
 
 test('countOptions', () => {
-  assert.deepEqual(countOptions(68).map(o => o.label), ['10', '20', '50', 'ALLE (68)']);
-  assert.deepEqual(countOptions(49).map(o => o.label), ['10', '20', 'ALLE (49)']);
-  assert.deepEqual(countOptions(120).map(o => o.n), [10, 20, 50, 120]);
-  assert.deepEqual(countOptions(50).map(o => o.n), [10, 20, 50]);
-  assert.deepEqual(countOptions(15).map(o => o.n), [10, 15]);
-  assert.deepEqual(countOptions(8).map(o => o.n), [8]);
+  assert.deepEqual(countOptions(68).map(o => o.label), ['34', '68']);
+  assert.deepEqual(countOptions(49).map(o => o.label), ['25', '49']);
+  assert.deepEqual(countOptions(120).map(o => o.n), [60, 120]);
+  assert.deepEqual(countOptions(50).map(o => o.n), [25, 50]);
+  assert.deepEqual(countOptions(15).map(o => o.n), [8, 15]);
+  assert.deepEqual(countOptions(8).map(o => o.n), [4, 8]);
 });
 
 test('fmt formatiert mm:ss.s', () => {
@@ -53,5 +53,17 @@ test('makeQuestion: 4 verschiedene Antworten, genau eine richtig, beide Richtung
       assert.equal(r.prompt, dir === 'de-en' ? q.de : q.en);
       assert.equal(r.answers[r.correct], dir === 'de-en' ? q.en : q.de);
     }
+  }
+});
+
+test('makeQuestion: Schreibweise bietet drei ähnliche Fehler an', () => {
+  const pairs = parsePairs(['enough', 'genug', 'piece', 'Stück', 'zoo', 'Zoo', 'coffee', 'Kaffee']);
+  for (const q of pairs) {
+    const r = makeQuestion(pairs, q, 'en-spelling');
+    assert.equal(r.prompt, q.en);
+    assert.equal(r.answers.length, 4);
+    assert.equal(new Set(r.answers).size, 4);
+    assert.equal(r.answers[r.correct], q.en);
+    assert.equal(spellingVariants(q.en).length, 3);
   }
 });

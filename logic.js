@@ -24,10 +24,12 @@
     return `${String(m).padStart(2, '0')}:${(s - m * 60).toFixed(1).padStart(4, '0')}`;
   }
 
-  // Auswahl der Türanzahl: ab 50 Vokabeln 10/20/50/ALLE, sonst 10/20/ALLE.
+  // Zwei Rundengrößen: die Hälfte oder alle geladenen Vokabeln.
   function countOptions(n) {
-    const opts = (n >= 50 ? [10, 20, 50] : [10, 20]).filter(k => k < n);
-    return [...opts.map(k => ({ n: k, label: String(k) })), { n, label: `ALLE (${n})` }];
+    const half = Math.ceil(n / 2);
+    return half === n
+      ? [{ n, label: String(n) }]
+      : [{ n: half, label: String(half) }, { n, label: String(n) }];
   }
 
   function normalizeAnswer(value) {
@@ -67,8 +69,50 @@
       prefixSimilarity * 0.05;
   }
 
+  function spellingVariants(word, rand = Math.random) {
+    const variants = new Set();
+    const add = value => {
+      if (value && value !== word) variants.add(value);
+    };
+    const replace = (pattern, replacement) => add(word.replace(pattern, replacement));
+
+    replace(/gh/gi, match => match[1] + match[0]);
+    replace(/ie/gi, 'y');
+    replace(/y/gi, 'ie');
+    replace(/s/gi, match => match === match.toUpperCase() ? 'Z' : 'z');
+    replace(/z/gi, match => match === match.toUpperCase() ? 'S' : 's');
+    replace(/ph/gi, match => match === match.toUpperCase() ? 'F' : 'f');
+    replace(/f/gi, match => match === match.toUpperCase() ? 'PH' : 'ph');
+    replace(/ck/gi, 'k');
+    replace(/k/gi, 'ck');
+    replace(/([a-z])\1/i, '$1');
+    replace(/([a-z])/i, '$1$1');
+
+    const chars = Array.from(word);
+    for (let i = 0; i + 1 < chars.length; i++) {
+      if (/\p{L}/u.test(chars[i]) && /\p{L}/u.test(chars[i + 1])) {
+        const swapped = [...chars];
+        [swapped[i], swapped[i + 1]] = [swapped[i + 1], swapped[i]];
+        add(swapped.join(''));
+      }
+    }
+
+    // Auch sehr kurze Wörter bekommen drei unterscheidbare Auswahlmöglichkeiten.
+    for (const suffix of ['e', 's', 'y', 'ing']) add(word + suffix);
+    for (const candidate of [...variants]) {
+      if (variants.size >= 3) break;
+      add(candidate.slice(0, -1));
+    }
+    return shuffle([...variants], rand).slice(0, 3);
+  }
+
   // Frage mit 4 Antworten (1 richtig, 3 verschiedene falsche).
   function makeQuestion(pairs, q, dir, rand = Math.random) {
+    if (dir === 'en-spelling') {
+      const correct = q.en;
+      const answers = shuffle([correct, ...spellingVariants(correct, rand)], rand);
+      return { prompt: q.en, answers, correct: answers.indexOf(correct) };
+    }
     const [qk, ak] = dir === 'de-en' ? ['de', 'en'] : ['en', 'de'];
     const correct = q[ak];
     const pool = [...new Set(pairs.map(p => p[ak]))]
@@ -82,7 +126,7 @@
     return { prompt: q[qk], answers, correct: answers.indexOf(correct) };
   }
 
-  const api = { parsePairs, shuffle, fmt, countOptions, makeQuestion };
+  const api = { parsePairs, shuffle, fmt, countOptions, spellingVariants, makeQuestion };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

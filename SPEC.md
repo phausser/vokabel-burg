@@ -3,10 +3,9 @@
 Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Original-Assets). Die Kamera schaut schräg von hinten (Third-Person). Ein Ritter läuft durch die Räume einer Burg und beantwortet Vokabeln, indem er durch die richtige Tür geht.
 
 ## Start-Bildschirm
-- Richtung: **Deutsch → Englisch** oder **Englisch → Deutsch**.
+- Richtung: **Deutsch → Englisch**, **Englisch → Deutsch** oder **Englische Schreibweise**.
 - Anzahl der Türen (Vokabeln) in der Runde:
-  - ab 50 Vokabeln: `10 · 20 · 50 · ALLE (n)`
-  - unter 50 Vokabeln: `10 · 20 · ALLE (n)` (Optionen ≥ n entfallen)
+  - `⌈n/2⌉ · n` (die absoluten Zahlen stehen auf den Buttons)
 - Für die gewählte Kombination steht die **Bestzeit** da.
 - „Start“ (oder Enter) startet die Runde und die Uhr.
 
@@ -17,7 +16,8 @@ Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Origi
 
 ## Frage-Raum
 - Oben auf einem Schild steht die Vokabel, darunter sind 4 Türen mit je einer Antwort. Genau eine ist richtig.
-- Die 3 falschen Antworten sind zufällige andere Vokabeln aus der Liste, ohne Dubletten.
+- Im Modus **Englische Schreibweise** sind drei Antworten leicht abgewandelte Schreibfehler der englischen Vokabel (z. B. vertauschte Buchstaben oder `ie`/`y`).
+- In den Übersetzungsmodi sind die 3 falschen Antworten zufällige andere Vokabeln aus der Liste, ohne Dubletten.
 - Unten ist die Tür, durch die man gekommen ist. Sie bleibt offen (nur Deko).
 - **Richtige Tür** → neuer Raum mit der nächsten Vokabel.
 - **Falsche Tür** → Monster-Raum. Danach ist der Rückweg versperrt; nach dem Kampf öffnet sich eine neue Tür zum nächsten Raum.
