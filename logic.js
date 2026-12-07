@@ -69,79 +69,127 @@
       prefixSimilarity * 0.05;
   }
 
-  function spellingVariants(word, rand = Math.random) {
-    const variants = new Set();
-    const ordered = [];
-    const add = value => {
-      if (value && value !== word && !variants.has(value)) {
-        variants.add(value);
-        ordered.push(value);
-      }
-    };
-    const replace = (pattern, replacement) => add(word.replace(pattern, replacement));
-    const rules = [
-      [/gh/gi, match => match[1] + match[0]], // night -> niht
-      [/ie/gi, 'y'], [/y/gi, 'ie'], [/ei/gi, 'ie'],
-      [/ph/gi, 'f'], [/f/gi, 'ph'],
-      [/th/gi, 't'], [/t(?=[aeiou])/gi, 'th'],
-      [/w/gi, 'v'], [/v/gi, 'w'],
-      [/c/gi, 'k'], [/k/gi, 'c'],
-      [/qu/gi, 'kw'], [/oo/gi, 'u'], [/ea/gi, 'e'],
-      [/e$/i, ''],
-    ];
-    rules.forEach(([pattern, replacement]) => replace(pattern, replacement));
+  // Falsche Schreibweisen für den Schreibweisen-Modus. Alle Regeln sind generisch,
+  // damit sie für jede neue Vokabel funktionieren.
+  const PROTECTED_WORDS = new Set(['a', 'an', 'the', 'to', 'of', 'i', 'it', 'on', 'at', 'in',
+    'do', 'be', 'up', 'is', 'and', 'or', 'sth', 'sb', 'sw', 'pl']);
+  const BLOCKED = /pus+y|fuck|shit|cock|dick|cunt|wank|nazi|nig+|porn|sex|penis|fick|hure|arsch|tits?\b/i;
+  const MAGIC_E = '[bdfgklmnprstvz]';
 
-    const replaceAt = (index, replacement) => {
-      const original = word[index];
-      const value = original === original.toUpperCase() ? replacement.toUpperCase() : replacement;
-      add(word.slice(0, index) + value + word.slice(index + 1));
-    };
-    // Typische Lautverwechslungen eines deutschen Englischlernenden.
-    const confusions = {
-      a: ['e'], e: ['a', 'i'], i: ['e', 'y'], o: ['u'], u: ['o'],
-      s: ['z', 'th'], z: ['s'], c: ['k'], k: ['c'], f: ['v'], v: ['w'],
-      w: ['v'], t: ['d', 'th'], d: ['t'], g: ['k'], p: ['b'], b: ['p'],
-      m: ['n'], n: ['m'],
-    };
-    replace(/ss/gi, 'th');
-    const chars = Array.from(word);
-    for (const [i, char] of chars.entries()) {
-      if ('aeiouy'.includes(char.toLowerCase())) {
-        for (const replacement of confusions[char.toLowerCase()] || []) replaceAt(i, replacement);
-      }
-    }
-    for (const [i, char] of chars.entries()) {
-      if (!'aeiouy'.includes(char.toLowerCase())) {
-        for (const replacement of confusions[char.toLowerCase()] || []) replaceAt(i, replacement);
-      }
-    }
+  // Phonetisch geschrieben, wie ein deutsches Kind das Wort hört (häufigster echter Fehler).
+  const PHONETIC = [
+    [/igh/, 'ai'],
+    [new RegExp(`^([^aeiou]*)i(${MAGIC_E})e$`), '$1ai$2'],
+    [new RegExp(`^([^aeiou]*)a(${MAGIC_E})e$`), '$1ei$2'],
+    [new RegExp(`^([^aeiou]*)o(${MAGIC_E})e$`), '$1ou$2'],
+    [/ie$/, 'ai'],
+    [/eau/, 'eu'], [/ee|ea(?!u)/, 'ie'], [/ee/, 'ea'], [/ea(?!u)/, 'ee'],
+    [/oo/, 'u'],
+    [/([lr])ow$/, '$1ou'], [/ow(?=$|n)/, 'au'],
+    [/(?<!c)sh/, 'sch'],
+    [/(?<![st])ch/, 'tch'],
+    [/([^aeiou])y$/, '$1i'],
+    [/([aeiou])ce$/, '$1s'], [/c(?=[eiy])/, 's'],
+    [/tion/, 'sion'],
+    [/ure$/, 'ur'],
+    [/w(?=[aeiou])/, 'v'], [/v/, 'w'],
+    [/qu/, 'kw'], [/ph/, 'f'], [/ck/, 'k'],
+    [/mb$/, 'm'], [/^kn/, 'n'], [/^wr/, 'r'], [/(?<=th)ough$/, 'o'], [/(?<!th)ough$/, 'uf'],
+  ];
+  // Endungen und stummes e.
+  const ENDINGS = [
+    [/or$/, 'er'], [/ent$/, 'ant'], [/ant$/, 'ent'], [/ence$/, 'ance'], [/ance$/, 'ence'],
+    [/al$/, 'el'], [/ly$/, 'ley'], [/ful$/, 'full'], [/ous$/, 'us'],
+    [/ible$/, 'able'], [/able$/, 'ible'], [/ie/, 'ei'], [/ei/, 'ie'],
+    [/([^aeiou])e$/, '$1'],
+  ];
+  // Notlösungen, falls die anderen Regeln zu wenig liefern.
+  const FALLBACK = [
+    [/th/, 's'], [/th/, 'd'], [/c(?!h)/, 'k'], [/k/, 'c'], [/s$/, 'z'],
+    [/a/, 'e'], [/e(?!$)/, 'a'], [/i/, 'e'], [/o/, 'u'], [/u/, 'o'],
+  ];
 
-    // Ein ausgelassener Buchstabe ist ein plausibler Fallback für kurze Wörter.
-    for (let i = word.length - 1; i >= 0; i--) {
-      if (/\p{L}/u.test(word[i])) add(word.slice(0, i) + word.slice(i + 1));
-    }
-    if (variants.size < 3) {
-      for (const suffix of ['e', 's', 'y']) {
-        add(word + suffix);
-        if (variants.size >= 3) break;
+  // Wendet jede Regel einzeln auf jedes Vorkommen an.
+  function applyRules(word, rules) {
+    const out = [];
+    for (const [pattern, replacement] of rules) {
+      const re = new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g');
+      for (const m of word.matchAll(re)) {
+        const single = new RegExp(pattern.source, pattern.flags.replace('g', ''));
+        const replaced = m[0].replace(single, replacement);
+        out.push(word.slice(0, m.index) + replaced + word.slice(m.index + m[0].length));
       }
     }
-    const selected = [];
-    const addSelected = candidate => {
-      if (candidate && !selected.includes(candidate)) selected.push(candidate);
-    };
-    const short = ordered.filter(candidate => candidate.length < word.length);
-    const same = ordered.filter(candidate => candidate.length === word.length);
-    const long = ordered.filter(candidate => candidate.length > word.length);
-    addSelected(short[0]);
-    addSelected(same[0]);
-    addSelected(same[1]);
-    addSelected(long.at(-1));
-    for (const candidate of ordered) {
-      if (selected.length >= 3) break;
-      addSelected(candidate);
+    return out;
+  }
+
+  function doubleConsonantVariants(word) {
+    const out = [];
+    for (const m of word.matchAll(/([bcdfgklmnprstz])\1/g)) out.push(word.slice(0, m.index) + word.slice(m.index + 1));
+    for (const m of word.matchAll(/(?<=[aeiou])([bdfgklmnprstz])(?=[aiouy]|e(?!$))/g)) {
+      out.push(word.slice(0, m.index) + m[0] + word.slice(m.index));
     }
-    return shuffle(selected.slice(0, 3), rand);
+    return out;
+  }
+
+  // Britische/amerikanische Varianten sind kein Fehler.
+  const normalizeSpelling = w => w.toLowerCase()
+    .replace(/is(e|ing|ed|ation)/g, 'iz$1').replace(/ys(e|ing|ed)/g, 'yz$1')
+    .replace(/our/g, 'or').replace(/tre$/g, 'ter').replace(/ogue$/, 'og').replace(/grey/, 'gray');
+
+  function spellingVariants(phrase, rand = Math.random) {
+    // Klammern, Abkürzungen wie sth./sb. und kurze Funktionswörter bleiben unverändert.
+    const words = [];
+    let offset = 0;
+    for (const [i, part] of phrase.split(/(\([^)]*\))/).entries()) {
+      if (i % 2 === 0) {
+        for (const m of part.matchAll(/[A-Za-z]+/g)) {
+          if (!PROTECTED_WORDS.has(m[0].toLowerCase())) words.push({ text: m[0], index: offset + m.index });
+        }
+      }
+      offset += part.length;
+    }
+    if (!words.length) {
+      for (const m of phrase.matchAll(/[A-Za-z]+/g)) words.push({ text: m[0], index: m.index });
+    }
+    words.sort((a, b) => b.text.length - a.text.length);
+
+    const seen = new Set([phrase]);
+    const correctNorm = normalizeSpelling(phrase);
+    const tiers = [[], [], [], []];
+    const add = (tier, word, variant) => {
+      if (!variant || variant === word.text.toLowerCase()) return;
+      const cased = word.text[0] === word.text[0].toUpperCase()
+        ? variant[0].toUpperCase() + variant.slice(1) : variant;
+      const result = phrase.slice(0, word.index) + cased + phrase.slice(word.index + word.text.length);
+      if (seen.has(result) || BLOCKED.test(cased) || normalizeSpelling(result) === correctNorm) return;
+      seen.add(result);
+      tiers[tier].push(result);
+    };
+    for (const word of words) {
+      const w = word.text.toLowerCase();
+      applyRules(w, PHONETIC).forEach(v => add(0, word, v));
+      doubleConsonantVariants(w).forEach(v => add(1, word, v));
+      applyRules(w, ENDINGS).forEach(v => add(2, word, v));
+      applyRules(w, FALLBACK).forEach(v => add(3, word, v));
+      // Ein Konsonant in einer Konsonantengruppe fehlt (spash, alhough).
+      for (let i = w.length - 2; i > 0; i--) {
+        const isConsonant = c => c && !'aeiouy'.includes(c);
+        if (isConsonant(w[i]) && (isConsonant(w[i - 1]) || isConsonant(w[i + 1])) && w[i] !== w[i - 1] && w[i] !== w[i + 1]) {
+          add(3, word, w.slice(0, i) + w.slice(i + 1));
+        }
+      }
+      // Letzter Konsonant verdoppelt (barr, mopp).
+      if (/(^|[^aeiou])[aeiou][bdfgklmnprtz]$/.test(w)) add(3, word, w + w.at(-1));
+    }
+    if (tiers.flat().length < 3) {
+      for (const suffix of ['e', 'h', 'y']) add(3, words[0], words[0].text.toLowerCase() + suffix);
+    }
+    tiers.forEach(t => shuffle(t, rand));
+    const [t1, t2, t3, t4] = tiers;
+    const queue = [t1[0], t2[0], t1[1], t3[0], ...t1.slice(2), ...t2.slice(1), ...t3.slice(1), ...t4];
+    const selected = [...new Set(queue.filter(Boolean))].slice(0, 3);
+    return shuffle(selected, rand);
   }
 
   // Frage mit 4 Antworten (1 richtig, 3 verschiedene falsche).

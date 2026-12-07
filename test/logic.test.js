@@ -60,3 +60,14 @@ test('makeQuestion: Schreibweise bietet drei ähnliche Fehler an', () => {
   }
   assert.ok(!spellingVariants('note').includes('nnote'));
 });
+
+test('spellingVariants: feste Teile bleiben, gültige Varianten sind kein Fehler', () => {
+  for (let i = 0; i < 50; i++) {
+    for (const v of spellingVariants('(to) make sth. up (made, made)')) {
+      assert.ok(v.startsWith('(to) ') && v.includes(' sth. up (made, made)'), v);
+    }
+    assert.ok(!spellingVariants('(to) organize').includes('(to) organise'));
+    assert.ok(!spellingVariants('colour').includes('color'));
+  }
+  assert.ok(spellingVariants('bite', () => 0).every(v => v !== 'bite'));
+});
