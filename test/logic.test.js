@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parsePairs, shuffle, fmt, countOptions, spellingVariants, makeQuestion } = require('../logic.js');
+const { parsePairs, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion } = require('../logic.js');
 
 const SAMPLE = [
   'huge', 'riesig, sehr groß',
@@ -12,7 +12,7 @@ const SAMPLE = [
 ];
 
 test('parsePairs trimmt und ignoriert leere/unvollständige Paare', () => {
-  assert.deepEqual(parsePairs([' a ', ' b', '', 'x', 'c']), [{ en: 'a', de: 'b' }]);
+  assert.deepEqual(parsePairs([' a ', ' b', '', 'x', 'c']), [{ src: 'a', de: 'b' }]);
   assert.deepEqual(parsePairs(null), []);
 });
 
@@ -42,8 +42,8 @@ test('makeQuestion: 4 verschiedene Antworten, genau eine richtig, beide Richtung
       const r = makeQuestion(pairs, q, dir);
       assert.equal(r.answers.length, 4);
       assert.equal(new Set(r.answers).size, 4);
-      assert.equal(r.prompt, dir === 'de-en' ? q.de : q.en);
-      assert.equal(r.answers[r.correct], dir === 'de-en' ? q.en : q.de);
+      assert.equal(r.prompt, dir === 'de-en' ? q.de : q.src);
+      assert.equal(r.answers[r.correct], dir === 'de-en' ? q.src : q.de);
     }
   }
 });
@@ -55,8 +55,8 @@ test('makeQuestion: Schreibweise bietet drei ähnliche Fehler an', () => {
     assert.equal(r.prompt, q.de);
     assert.equal(r.answers.length, 4);
     assert.equal(new Set(r.answers).size, 4);
-    assert.equal(r.answers[r.correct], q.en);
-    assert.equal(spellingVariants(q.en).length, 3);
+    assert.equal(r.answers[r.correct], q.src);
+    assert.equal(spellingVariants(q.src).length, 3);
   }
   assert.ok(!spellingVariants('note').includes('nnote'));
 });
@@ -70,4 +70,71 @@ test('spellingVariants: feste Teile bleiben, gültige Varianten sind kein Fehler
     assert.ok(!spellingVariants('colour').includes('color'));
   }
   assert.ok(spellingVariants('bite', () => 0).every(v => v !== 'bite'));
+});
+
+test('parseVocabularySource liest Strings und ignoriert Kommentare', () => {
+  const src = `const vocabulary = [
+    /* "zéro", "Null", */
+    // "un", "Eins",
+    "C'est nul!", "Das ist blöd!", // Kommentar
+    'l\\'escalade', "das Klettern",
+    "Où est...?", "Wo ist...?",
+  ]`;
+  assert.deepEqual(parseVocabularySource(src),
+    ["C'est nul!", 'Das ist blöd!', "l'escalade", 'das Klettern', 'Où est...?', 'Wo ist...?']);
+  assert.deepEqual(parseVocabularySource('nichts'), []);
+});
+
+const FR = [
+  'une chanson', 'ein Lied', "l'escalade", 'das Klettern', 'le théâtre', 'das Theater',
+  "s'il te plaît", 'bitte', "C'est nul!", 'Das ist blöd!', 'adorer qn/qc', 'jdn./etw. sehr gern mögen',
+  'là-bas', 'dort', 'un élève', 'ein Schüler', 'ou', 'oder', 'il y a', 'es gibt', 'un sac', 'eine Tasche',
+];
+
+test('makeQuestion: französische Richtungen und Schreibweise', () => {
+  const pairs = parsePairs(FR);
+  for (const q of pairs) {
+    for (const dir of ['de-fr', 'fr-de', 'fr-spelling']) {
+      const r = makeQuestion(pairs, q, dir);
+      assert.equal(r.answers.length, 4, `${dir} ${q.src}`);
+      assert.equal(new Set(r.answers).size, 4, `${dir} ${q.src}: ${r.answers}`);
+      assert.equal(r.prompt, dir === 'fr-de' ? q.src : q.de);
+      assert.equal(r.answers[r.correct], dir === 'fr-de' ? q.de : q.src);
+    }
+  }
+});
+
+test('französische Schreibweise: höchstens ein Artikel-Fehler, feste Teile bleiben', () => {
+  const swapped = { un: 'une', une: 'un', le: 'la', la: 'le' };
+  for (let i = 0; i < 100; i++) {
+    for (const phrase of ['une chanson', 'le théâtre', 'un sac', 'un élève']) {
+      const [art, ...rest] = phrase.split(' ');
+      const vs = spellingVariants(phrase, Math.random, 'fr');
+      assert.equal(vs.length, 3);
+      assert.ok(!vs.includes(phrase));
+      assert.ok(vs.filter(v => v === `${swapped[art]} ${rest.join(' ')}`).length <= 1);
+      assert.ok(vs.filter(v => !v.startsWith(art + ' ')).length <= 1, vs.join(' | '));
+    }
+    for (const v of spellingVariants('adorer qn/qc', Math.random, 'fr')) assert.ok(v.endsWith(' qn/qc'), v);
+  }
+});
+
+test('französische Schreibweise: typische Fehler kommen vor', () => {
+  const all = phrase => {
+    const s = new Set();
+    for (let i = 0; i < 300; i++) spellingVariants(phrase, Math.random, 'fr').forEach(v => s.add(v));
+    return s;
+  };
+  const theatre = all('le théâtre');
+  assert.ok(theatre.has('la théâtre'));          // Artikel
+  assert.ok(theatre.has('le theâtre'));          // Akzent weg
+  assert.ok(theatre.has('le téâtre'));           // th → t
+  const esc = all("l'escalade");
+  assert.ok(esc.has('la escalade') || esc.has('le escalade'));
+  assert.ok(all("s'il te plaît").has("s'il te plait"));
+  assert.ok(all('chanter').has('chanté'));       // -er → -é
+  assert.ok(all('une chanson').has('une chenson'));
+  assert.ok(all('là-bas').has('la-bas'));
+  assert.ok(all('ou').has('où'));
+  assert.ok(all("C'est nul!").has("C'et nul!"));
 });

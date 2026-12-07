@@ -7,9 +7,21 @@ const P_R = 0.4, P_SPEED = 5.5;
 const $ = id => document.getElementById(id);
 
 // ---------- Vokabeln ----------
-const { parsePairs, shuffle, fmt, countOptions, makeQuestion } = Logic;
-const PAIRS = parsePairs(typeof vocabulary !== 'undefined' ? vocabulary : []);
-const N = PAIRS.length;
+const { parsePairs, parseVocabularySource, shuffle, fmt, countOptions, makeQuestion } = Logic;
+// Englisch kommt per <script> (globales `vocabulary`). Französisch wird als Text geladen und nur
+// ausgelesen, weil beide Dateien `const vocabulary` anlegen und sich sonst in die Quere kämen.
+const FR_URL = 'https://phausser.github.io/vokabeln/script/vocabulair-1.js';
+const VOCAB = {
+  en: { pairs: parsePairs(typeof vocabulary !== 'undefined' ? vocabulary : []), status: 'ok' },
+  fr: { pairs: [], status: 'loading' },
+};
+fetch(FR_URL, { cache: 'no-cache' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(text => { VOCAB.fr = { pairs: parsePairs(parseVocabularySource(text)), status: 'ok' }; })
+  .catch(() => { VOCAB.fr.status = 'error'; })
+  .finally(() => { if (mode === 'menu') renderMenu(); });
+const langOf = dir => (dir.startsWith('de-') ? dir.slice(3) : dir.split('-')[0]);
+const pairsFor = dir => VOCAB[langOf(dir)].pairs;
 
 // ---------- Hilfen ----------
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -523,7 +535,7 @@ function fade() { const f = $('fade'); f.style.transition = 'none'; f.style.opac
 
 function newQuestion() {
   if (G.idx >= G.total) { G.room = { golden: true, blocked: new Set() }; return; }
-  G.room = { ...makeQuestion(PAIRS, G.order[G.idx], G.dir), blocked: new Set() };
+  G.room = { ...makeQuestion(pairsFor(G.dir), G.order[G.idx], G.dir), blocked: new Set() };
 }
 function showQuestionRoom() {
   const R = G.room;
@@ -534,7 +546,7 @@ function clearMonsters() { if (G) for (const m of G.monsters) scene.remove(m.mes
 
 function startGame(dir, count) {
   if (G) clearMonsters();
-  G = { dir, total: count, order: shuffle([...PAIRS]).slice(0, count), idx: 0, errors: 0, start: performance.now(), end: 0, wrongDoor: -1, monsters: [] };
+  G = { dir, total: count, order: shuffle([...pairsFor(dir)]).slice(0, count), idx: 0, errors: 0, start: performance.now(), end: 0, wrongDoor: -1, monsters: [] };
   newQuestion(); showQuestionRoom();
   mode = 'room';
   Object.assign(player, { x: 0, z: 5, fx: 0, fz: -1, swing: 0 });
@@ -834,18 +846,23 @@ renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 // ---------- Menü ----------
 let selDir = 'de-en', selCount = null;
 function renderMenu() {
-  $('vocabInfo').innerHTML = N >= 4 ? `${N} Vokabeln geladen` : `<span class="err">Zu wenige Vokabeln (${N}) geladen – mindestens 4 nötig.</span>`;
-  document.querySelectorAll('#dirGroup .opt').forEach(el => el.classList.toggle('sel', el.dataset.dir === selDir));
-  const opts = countOptions(N);
-  if (!opts.some(o => o.n === selCount)) selCount = opts[0].n;
+  const { pairs, status } = VOCAB[langOf(selDir)], N = pairs.length;
+  $('vocabInfo').innerHTML = status === 'loading' ? 'Vokabeln werden geladen …'
+    : status === 'error' ? '<span class="err">Vokabeln konnten nicht geladen werden.</span>'
+      : N >= 4 ? `${N} Vokabeln geladen` : `<span class="err">Zu wenige Vokabeln (${N}) geladen – mindestens 4 nötig.</span>`;
+  document.querySelectorAll('#menu [data-dir]').forEach(el => el.classList.toggle('sel', el.dataset.dir === selDir));
+  const opts = N >= 4 ? countOptions(N) : [];
+  if (!opts.some(o => o.n === selCount)) selCount = opts[0]?.n ?? null;
   $('countGroup').innerHTML = opts.map(o => `<div class="opt${o.n === selCount ? ' sel' : ''}" data-n="${o.n}">${o.label} TÜREN</div>`).join('');
   const b = getBest(selDir, selCount);
   $('bestInfo').textContent = b === null ? 'Noch keine Bestzeit – sei die/der Erste!' : `🏆 Bestzeit: ${fmt(b)}`;
   $('startBtn').disabled = N < 4;
 }
-$('dirGroup').addEventListener('click', e => { const d = e.target.closest('[data-dir]'); if (d) { selDir = d.dataset.dir; renderMenu(); } });
+for (const id of ['dirGroup', 'dirGroupFr']) {
+  $(id).addEventListener('click', e => { const d = e.target.closest('[data-dir]'); if (d) { selDir = d.dataset.dir; renderMenu(); } });
+}
 $('countGroup').addEventListener('click', e => { const d = e.target.closest('[data-n]'); if (d) { selCount = +d.dataset.n; renderMenu(); } });
-$('startBtn').addEventListener('click', () => { if (N >= 4) startGame(selDir, selCount); });
+$('startBtn').addEventListener('click', () => { if (pairsFor(selDir).length >= 4 && selCount) startGame(selDir, selCount); });
 $('againBtn').addEventListener('click', showMenu);
 $('quitNo').addEventListener('click', () => closeQuit(false));
 $('quitYes').addEventListener('click', () => closeQuit(true));

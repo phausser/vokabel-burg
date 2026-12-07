@@ -3,20 +3,23 @@
 Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Original-Assets). Die Kamera schaut schräg von hinten (Third-Person). Ein Ritter läuft durch die Räume einer Burg und beantwortet Vokabeln, indem er durch die richtige Tür geht.
 
 ## Start-Bildschirm
-- Richtung: **Deutsch → Englisch**, **Englisch → Deutsch** oder **Englische Schreibweise**.
+- Richtung: **Deutsch → Englisch**, **Englisch → Deutsch**, **Englische Schreibweise**,
+  **Deutsch → Französisch**, **Französisch → Deutsch** oder **Französische Schreibweise**.
 - Anzahl der Türen (Vokabeln) in der Runde:
   - `⌈n/2⌉ · n` (die absoluten Zahlen stehen auf den Buttons)
 - Für die gewählte Kombination steht die **Bestzeit** da.
 - „Start“ (oder Enter) startet die Runde und die Uhr.
 
 ## Vokabeln
-- Quelle ist https://phausser.github.io/vokabeln/script/vocabulary-access-3.js mit `const vocabulary = ["en", "de", "en", "de", …]`.
+- Englisch: https://phausser.github.io/vokabeln/script/vocabulary-access-3.js mit `const vocabulary = ["en", "de", "en", "de", …]`.
+- Französisch: https://phausser.github.io/vokabeln/script/vocabulair-1.js im selben Format (`["fr", "de", …]`). Die Datei wird als Text geladen und nur ausgelesen, nicht ausgeführt.
 - Was auskommentiert ist, zählt nicht. Ändert man die Datei dort, gilt nach einem Reload die neue Liste.
 - Die Reihenfolge ist zufällig. In einer Runde kommt keine Vokabel doppelt dran.
 
 ## Frage-Raum
 - Oben auf einem Schild steht die deutsche Vokabel, darunter sind 4 Türen mit je einer Antwort. Genau eine ist richtig.
 - Im Modus **Englische Schreibweise** sind drei Antworten leicht abgewandelte Schreibfehler der englischen Vokabel (z. B. vertauschte Buchstaben oder `ie`/`y`).
+- Im Modus **Französische Schreibweise** sind es typische Französisch-Fehler: falscher Artikel (`le`/`la`, `un`/`une`, `l'` → `la`; höchstens einmal pro Frage), Akzente weg oder falsch (`é`/`è`/`ê`, `à`, `ç`, `î`), Lautschrift (`eau` → `o`, `-er` → `-é`/`-ez`, `an`/`en`, `qu` → `k`, `ch` → `sch`), stumme Buchstaben, Doppelkonsonanten, Apostroph/Bindestrich und Verwechsler wie `ou`/`où`, `est`/`et`, `a`/`à`.
 - In den Übersetzungsmodi sind die 3 falschen Antworten zufällige andere Vokabeln aus der Liste, ohne Dubletten.
 - Unten ist die Tür, durch die man gekommen ist. Sie bleibt offen (nur Deko).
 - **Richtige Tür** → neuer Raum mit der nächsten Vokabel.

@@ -1,14 +1,38 @@
 'use strict';
 // Reine Spiellogik ohne DOM/Three.js – läuft im Browser (global) und in Node (Tests).
 (function (root) {
+  // Paare aus ["fremd", "deutsch", …]. src = Fremdsprache (Englisch oder Französisch).
   function parsePairs(list) {
     const pairs = [];
     if (!Array.isArray(list)) return pairs;
     for (let i = 0; i + 1 < list.length; i += 2) {
-      const en = String(list[i]).trim(), de = String(list[i + 1]).trim();
-      if (en && de) pairs.push({ en, de });
+      const src = String(list[i]).trim(), de = String(list[i + 1]).trim();
+      if (src && de) pairs.push({ src, de });
     }
     return pairs;
+  }
+
+  // Liest die Strings des Arrays aus einer Vokabeldatei (`const vocabulary = [ … ]`),
+  // ohne sie auszuführen. Kommentare zählen nicht.
+  function parseVocabularySource(text) {
+    const out = [];
+    const src = String(text);
+    let i = src.indexOf('[');
+    if (i < 0) return out;
+    while (++i < src.length) {
+      const c = src[i];
+      if (c === ']') break;
+      if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); if (e < 0) break; i = e + 1; }
+      else if (c === '/' && src[i + 1] === '/') { const e = src.indexOf('\n', i); if (e < 0) break; i = e; }
+      else if (c === '"' || c === "'" || c === '`') {
+        let str = '';
+        for (i++; i < src.length && src[i] !== c; i++) {
+          if (src[i] === '\\') { i++; str += { n: '\n', t: '\t' }[src[i]] ?? src[i]; } else str += src[i];
+        }
+        out.push(str);
+      }
+    }
+    return out;
   }
 
   function shuffle(a, rand = Math.random) {
@@ -110,13 +134,13 @@
   ];
 
   // Wendet jede Regel einzeln auf jedes Vorkommen an.
+  // (Lookbehinds sehen dabei das ganze Wort, nicht nur den Treffer.)
   function applyRules(word, rules) {
     const out = [];
     for (const [pattern, replacement] of rules) {
       const re = new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g');
       for (const m of word.matchAll(re)) {
-        const single = new RegExp(pattern.source, pattern.flags.replace('g', ''));
-        const replaced = m[0].replace(single, replacement);
+        const replaced = replacement.replace(/\$(\d)/g, (_, d) => m[d] ?? '');
         out.push(word.slice(0, m.index) + replaced + word.slice(m.index + m[0].length));
       }
     }
@@ -137,7 +161,8 @@
     .replace(/is(e|ing|ed|ation)/g, 'iz$1').replace(/ys(e|ing|ed)/g, 'yz$1')
     .replace(/our/g, 'or').replace(/tre$/g, 'ter').replace(/ogue$/, 'og').replace(/grey/, 'gray');
 
-  function spellingVariants(phrase, rand = Math.random) {
+  function spellingVariants(phrase, rand = Math.random, lang = 'en') {
+    if (lang === 'fr') return frenchSpellingVariants(phrase, rand);
     // Klammern, Abkürzungen wie sth./sb. und kurze Funktionswörter bleiben unverändert.
     const words = [];
     let offset = 0;
@@ -192,14 +217,147 @@
     return shuffle(selected, rand);
   }
 
+  // ---------- Französisch ----------
+  const FR_PROTECTED = new Set(['qn', 'qc', 'jdn', 'etw']);
+  const FR_BLOCKED = /merde|putain|pute|salop|encul|\bcon\b|\bcul\b|nazi|porn|sex|fick|hure|arsch/i;
+  const FR_VOWELS = 'aeiouyéèêëàâîïôûùœ';
+  const ARTICLES = { le: ['la'], la: ['le'], un: ['une'], une: ['un'], les: ['des'], des: ['les'] };
+  // Gern verwechselte kleine Wörter.
+  const WORD_SWAPS = {
+    et: 'est', est: 'et', a: 'à', 'à': 'a', ou: 'où', 'où': 'ou', 'là': 'la', ce: 'se', se: 'ce',
+    son: 'sont', sont: 'son', on: 'ont', ont: 'on', ces: 'ses', ses: 'ces', ça: 'sa',
+  };
+  // Akzent weg, falscher Akzent.
+  const ACCENTS = {
+    'é': ['e', 'è'], 'è': ['e', 'é'], 'ê': ['e', 'è', 'é'], 'ë': ['e'], 'à': ['a'], 'â': ['a', 'à'],
+    'î': ['i'], 'ï': ['i'], 'ô': ['o'], 'û': ['u'], 'ù': ['u'], 'ç': ['c', 's'],
+  };
+  // So geschrieben, wie ein deutsches Kind es hört.
+  const FR_PHONETIC = [
+    [/eau/, 'o'], [/eau/, 'au'], [/(?<!e)au/, 'o'], [/(?<!e)au/, 'eau'],
+    [/ou/, 'u'], [/ai(?!n)/, 'è'], [/ai(?!n)/, 'é'],
+    [/(?<=\p{L}{3})er$/u, 'é'], [/(?<=\p{L}{3})er$/u, 'ez'], [/ez$/, 'é'], [/(?<=\p{L}{3})é$/u, 'er'], [/(?<=\p{L}{3})é$/u, 'ée'],
+    [/(?<=\p{L})que$/u, 'k'], [/qu(?!e$)/, 'k'], [/(?<!s)ch/, 'sch'], [/gn/, 'nj'], [/oi/, 'oa'], [/oi/, 'wa'],
+    [/an(?![aeiouyn])/, 'en'], [/en(?![aeiouyn]|t$)/, 'an'], [/am(?=[bp])/, 'em'], [/em(?=[bp])/, 'am'],
+    [/(?<![aeo])in(?![aeiouyng])/, 'ain'], [/ain(?![aeiouyn])/, 'in'], [/ein(?![aeiouyn])/, 'ain'],
+    [/tion/, 'sion'], [/tion/, 'cion'], [/c(?=[eiy])/, 's'], [/ss/, 'c'],
+    [/j(?=[ei])/, 'g'], [/g(?=[eiy])/, 'j'], [/gu(?=[eiy])/, 'g'],
+    [/ph/, 'f'], [/th/, 't'], [/^h(?=[aeiouyé])/, ''], [/ill/, 'ij'], [/(?<=[aeiou])ill/, 'y'],
+  ];
+  // Stumme Buchstaben.
+  const FR_SILENT = [
+    [/(?<=\p{L}{2})([tdsxzp])$/u, ''], [/(?<=[^aeiouéèêëqgu])e$/, ''], [/(?<=[^aeiouyéèêlg]{1})([rtln])$/, '$1e'],
+    [/(?<=é)$/, 'e'],
+  ];
+  const FR_FALLBACK = [
+    [/(?<!o)o(?![uinoy])/, 'au'], [/c(?![hei])/, 'k'], [/u/, 'ou'], [/i/, 'y'], [/y/, 'i'], [/s$/, 'z'],
+    [/a/, 'e'], [/e(?!$)/, 'a'], [/i/, 'é'], [/e(?=[^aeiou][aeiou])/, 'é'],
+  ];
+  // Elision: c' → ce, d' → de, j' → je …
+  const ELISION = { c: 'ce', d: 'de', j: 'je', m: 'me', n: 'ne', t: 'te', qu: 'que' };
+
+  function frDoubleVariants(word) {
+    const out = [];
+    for (const m of word.matchAll(/([bcdfglmnprst])\1/g)) out.push(word.slice(0, m.index) + word.slice(m.index + 1));
+    const re = new RegExp(`(?<=[${FR_VOWELS}])([bcdfglmnprst])(?=[${FR_VOWELS}])`, 'g');
+    for (const m of word.matchAll(re)) out.push(word.slice(0, m.index) + m[0] + word.slice(m.index));
+    return out;
+  }
+
+  function accentVariants(word) {
+    const out = [];
+    [...word].forEach((ch, i) => {
+      for (const r of ACCENTS[ch] || []) out.push(word.slice(0, i) + r + word.slice(i + 1));
+    });
+    return out;
+  }
+
+  function frenchSpellingVariants(phrase, rand = Math.random) {
+    // Wörter außerhalb von Klammern sammeln; Abkürzungen wie qn/qc bleiben fest.
+    const words = [];
+    let offset = 0;
+    for (const [i, part] of phrase.split(/(\([^)]*\))/).entries()) {
+      if (i % 2 === 0) {
+        for (const m of part.matchAll(/\p{L}+/gu)) {
+          if (!FR_PROTECTED.has(m[0].toLowerCase())) words.push({ text: m[0], index: offset + m.index });
+        }
+      }
+      offset += part.length;
+    }
+    if (!words.length) return [];
+
+    const seen = new Set([phrase]);
+    const tiers = { art: [], acc: [], pho: [], sil: [], fb: [] };
+    const push = (tier, result) => {
+      if (seen.has(result) || result.toLowerCase() === phrase.toLowerCase()) return;
+      seen.add(result);
+      tiers[tier].push(result);
+    };
+    const add = (tier, word, variant) => {
+      if (!variant || variant === word.text.toLowerCase()) return;
+      const cased = word.text[0] !== word.text[0].toLowerCase()
+        ? variant[0].toUpperCase() + variant.slice(1) : variant;
+      if (FR_BLOCKED.test(cased)) return;
+      push(tier, phrase.slice(0, word.index) + cased + phrase.slice(word.index + word.text.length));
+    };
+
+    for (const word of words) {
+      const w = word.text.toLowerCase();
+      const next = phrase.slice(word.index + word.text.length);
+      const elided = next.startsWith("'");
+      // Artikel: le ↔ la, un ↔ une, l' → le/la.
+      if (!elided && ARTICLES[w] && /^\s/.test(next)) { ARTICLES[w].forEach(v => add('art', word, v)); continue; }
+      if (elided && w === 'l') {
+        for (const art of ['le ', 'la ']) {
+          const cased = word.text === 'L' ? art[0].toUpperCase() + art.slice(1) : art;
+          push('art', phrase.slice(0, word.index) + cased + phrase.slice(word.index + 2));
+        }
+        continue;
+      }
+      if (elided && (ELISION[w] || w === 's')) {
+        const full = w === 's' ? (/^'il/i.test(next) ? 'si' : 'se') : ELISION[w];
+        const start = word.index, end = word.index + word.text.length + 1;
+        const cased = word.text[0] !== w[0] ? full[0].toUpperCase() + full.slice(1) : full;
+        push('sil', phrase.slice(0, start) + cased + ' ' + phrase.slice(end));
+        push('sil', phrase.slice(0, start) + word.text + phrase.slice(end));
+        continue;
+      }
+      if (WORD_SWAPS[w]) add('pho', word, WORD_SWAPS[w]);
+      accentVariants(w).forEach(v => add('acc', word, v));
+      if (w.length < 3) continue;
+      applyRules(w, FR_PHONETIC).forEach(v => add('pho', word, v));
+      applyRules(w, FR_SILENT).forEach(v => add('sil', word, v));
+      frDoubleVariants(w).forEach(v => add('sil', word, v));
+      applyRules(w, FR_FALLBACK).forEach(v => add('fb', word, v));
+    }
+    // Bindestrich weglassen.
+    for (const m of phrase.matchAll(/(?<=\p{L})-(?=\p{L})/gu)) {
+      push('sil', phrase.slice(0, m.index) + ' ' + phrase.slice(m.index + 1));
+      push('sil', phrase.slice(0, m.index) + phrase.slice(m.index + 1));
+    }
+    if (Object.values(tiers).flat().length < 3) {
+      const longest = [...words].sort((a, b) => b.text.length - a.text.length)[0];
+      for (const suffix of ['e', 's', 't']) add('fb', longest, longest.text.toLowerCase() + suffix);
+    }
+
+    Object.values(tiers).forEach(t => shuffle(t, rand));
+    const { art, acc, pho, sil, fb } = tiers;
+    // Höchstens ein Artikel-Fehler, sonst ist die richtige Antwort zu leicht zu erraten.
+    const queue = [art[0], acc[0], pho[0], sil[0], pho[1], acc[1], sil[1], ...pho.slice(2), ...acc.slice(2), ...sil.slice(2), ...fb];
+    const selected = [...new Set(queue.filter(Boolean))].slice(0, 3);
+    return shuffle(selected, rand);
+  }
+
   // Frage mit 4 Antworten (1 richtig, 3 verschiedene falsche).
+  // dir: 'de-en', 'en-de', 'en-spelling', 'de-fr', 'fr-de', 'fr-spelling'.
   function makeQuestion(pairs, q, dir, rand = Math.random) {
-    if (dir === 'en-spelling') {
-      const correct = q.en;
-      const answers = shuffle([correct, ...spellingVariants(correct, rand)], rand);
+    const [from, to] = dir.split('-');
+    if (to === 'spelling') {
+      const correct = q.src;
+      const answers = shuffle([correct, ...spellingVariants(correct, rand, from)], rand);
       return { prompt: q.de, answers, correct: answers.indexOf(correct) };
     }
-    const [qk, ak] = dir === 'de-en' ? ['de', 'en'] : ['en', 'de'];
+    const [qk, ak] = from === 'de' ? ['de', 'src'] : ['src', 'de'];
     const correct = q[ak];
     const pool = [...new Set(pairs.map(p => p[ak]))]
       .filter(a => a !== correct)
@@ -212,7 +370,7 @@
     return { prompt: q[qk], answers, correct: answers.indexOf(correct) };
   }
 
-  const api = { parsePairs, shuffle, fmt, countOptions, spellingVariants, makeQuestion };
+  const api = { parsePairs, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
