@@ -378,7 +378,17 @@
     return { prompt: q[qk], answers, correct: answers.indexOf(correct) };
   }
 
-  const api = { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion };
+  // Erstes Mal falsch: 1 Monster, jeder weitere Fehler: 2.
+  function monsterCount(errors) {
+    return errors <= 1 ? 1 : 2;
+  }
+
+  // Hängt die falsch beantwortete Vokabel ans Ende der Raumfolge.
+  function requeueWrong(order, idx) {
+    order.push(order[idx]);
+  }
+
+  const api = { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion, monsterCount, requeueWrong };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

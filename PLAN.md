@@ -10,6 +10,6 @@
 1. Pixel-Texturen (16×16, seeded) → Three.js-Materialien mit NearestFilter.
 2. `buildRoom(kind)`: Raum aus InstancedMesh-Blöcken. Je nach Typ (`question`, `golden`, `monster`) Türöffnungen, beschriftete Türen (Canvas-Textur), Schild, Gitter, Fackeln.
 3. Ritter und Monster aus Boxen, Animation über Rotation der Gliedmaßen.
-4. Spielablauf: richtig → nächster Raum; falsch → Monster-Raum (k-ter Fehler = k Monster) → neue Tür zum nächsten Raum; goldene Tür → Zeit stoppen, Rekord in `localStorage`.
+4. Spielablauf: richtig → nächster Raum; falsch → Monster-Raum (erster Fehler 1 Monster, danach 2) und Schriftrolle mit Frage und Lösung, die falsche Vokabel kommt ans Ende der Folge; goldene Tür → Zeit stoppen, Rekord in `localStorage`.
 5. Minecraft-artige Third-Person-Kamera, fest südlich gegenüber den Türen, mit WASD-Bewegung und Tippen zum Laufen.
 6. Sound: WebAudio-Oszillatoren und Rauschen.

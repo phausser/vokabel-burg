@@ -23,12 +23,13 @@ Ein 3D-Lernspiel im Klötzchen-Look (Minecraft-artig, eigene Grafik, keine Origi
 - In den Übersetzungsmodi sind die 3 falschen Antworten zufällige andere Vokabeln aus der Liste, ohne Dubletten.
 - Unten ist die Tür, durch die man gekommen ist. Sie bleibt offen (nur Deko).
 - **Richtige Tür** → neuer Raum mit der nächsten Vokabel.
-- **Falsche Tür** → Monster-Raum. Danach ist der Rückweg versperrt; nach dem Kampf öffnet sich eine neue Tür zum nächsten Raum.
+- **Falsche Tür** → Monster-Raum. Die Vokabel wird ans Ende der Raumfolge gehängt und später noch einmal gespielt. Jeder weitere Fehler hängt sie erneut ans Ende. Die goldene Tür kommt erst, wenn auch diese Wiederholungen richtig sind.
 
 ## Monster-Raum
-- Beim k-ten Fehler der Runde erscheinen **k Monster** (1, 2, 3 …), höchstens aber **5**.
-- Die Monster sind harmlos, laufen aber weg und schlagen Haken. Ein Schwerthieb besiegt eins.
-- Die Tür zum nächsten Raum ist vergittert, bis alle Monster besiegt sind. Die falsche Frage bleibt hinter dem Spieler zurück.
+- Beim ersten Fehler der Runde erscheint **1 Monster**, bei jedem weiteren **2**.
+- Die Monster sind harmlos, laufen aber weg und schlagen Haken. Ein Schwerthieb besiegt eins. Sie haben keine Sprechblase.
+- Die Tür zum nächsten Raum ist vergittert, bis alle Monster besiegt sind.
+- Danach blendet eine Schriftrolle ein (Pergament im Klötzchen-Look) mit der Frage und der richtigen Antwort. Sie verschwindet nach kurzer Zeit oder beim nächsten Schwerthieb. Die Tür dahinter ist in der Zeit schon offen.
 
 ## Anzeige
 - Keine Kopfzeile. Während des Spiels steht unten rechts nur die Uhr (über ihr im Monster-Raum der ⚔-Button). Die Fehlerzahl wird erst am Ende gezeigt.

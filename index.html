@@ -42,13 +42,18 @@
   .err { color: #ff7070; }
   #quit { z-index: 5; }
   #quit h1 { font-size: clamp(24px, 5vw, 42px); }
-  /* Sprechblase über einem Monster */
-  #bubble { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 14px)); max-width: min(280px, 70%); padding: 8px 12px 10px;
-    background: #fff; color: #222; border: 3px solid #000; box-shadow: inset -3px -3px 0 #c8c8c8; text-align: center; pointer-events: none;
-    font-family: "Pixelify Sans", monospace; font-size: clamp(14px, 2vw, 18px); line-height: 1.3; }
-  #bubble::after { content: ""; position: absolute; left: 50%; bottom: -14px; margin-left: -7px; border: 7px solid transparent; border-top: 9px solid #000; border-bottom: 0; }
-  #bubble .bad { color: #c62828; font-weight: 700; }
-  #bubble .ans { font-weight: 700; color: #1b5e20; }
+  /* Schriftrolle nach dem Monsterkampf: Pergament im Klötzchen-Look */
+  #scroll { position: absolute; left: 50%; top: 24%; z-index: 3; transform: translate(-50%, -50%);
+    display: flex; align-items: stretch; pointer-events: none; filter: drop-shadow(4px 4px 0 #000);
+    animation: unroll .28s steps(5, end); }
+  #scroll .roll { width: 18px; border: 3px solid #000; background: repeating-linear-gradient(#6b4423 0 4px, #3d2612 4px 8px); }
+  #scroll .sheet { max-width: min(520px, 78vw); padding: 16px 22px 18px; background: #e6d2a2; color: #3a2a14;
+    border-top: 3px solid #000; border-bottom: 3px solid #000; text-align: center;
+    font-family: "Pixelify Sans", monospace; line-height: 1.25; overflow-wrap: anywhere;
+    box-shadow: inset 0 3px 0 rgba(255,255,255,.35), inset 0 -4px 0 rgba(90,60,20,.35); }
+  #scroll .q { font-size: clamp(16px, 2.4vw, 22px); }
+  #scroll .a { margin-top: 8px; font-size: clamp(18px, 2.8vw, 28px); font-weight: 700; color: #1e5c28; }
+  @keyframes unroll { from { transform: translate(-50%, -50%) scaleX(.15); opacity: 0; } to { transform: translate(-50%, -50%) scaleX(1); opacity: 1; } }
   /* Schwert-Button für Touch im Monster-Raum */
   /* Uhr unten rechts, Ton/Pause unten links – alles als Overlay über dem Spiel (das Schild oben bleibt frei) */
   #time { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); padding: 4px 14px 6px; z-index: 2; pointer-events: none;
@@ -69,6 +74,9 @@
     #swingBtn { width: 70px; height: 70px; font-size: 32px; }
     #ctrl button { width: 46px; height: 46px; font-size: 22px; }
     #time { font-size: 18px; padding: 2px 10px 4px; }
+    #scroll .sheet { padding: 8px 12px 10px; }
+    #scroll .q { font-size: 14px; }
+    #scroll .a { font-size: 16px; margin-top: 4px; }
   }
   /* Handy hoch: Richtungen untereinander in 2 Spalten */
   @media (max-width: 560px) {
@@ -82,7 +90,7 @@
 <body>
 <div id="wrap">
     <div id="prompt"></div>
-  <div id="view"><div id="fade"></div><div id="toast" class="hidden"></div><div id="bubble" class="hidden"></div><div id="time" class="hidden"></div><div id="ctrl"><button id="muteBtn" aria-label="Ton an/aus">🔊</button><button id="pauseBtn" class="hidden" aria-label="Pause / Beenden">⏸</button></div><button id="swingBtn" class="hidden" aria-label="Schwerthieb">⚔</button></div>
+  <div id="view"><div id="fade"></div><div id="toast" class="hidden"></div><div id="scroll" class="hidden" aria-live="polite"></div><div id="time" class="hidden"></div><div id="ctrl"><button id="muteBtn" aria-label="Ton an/aus">🔊</button><button id="pauseBtn" class="hidden" aria-label="Pause / Beenden">⏸</button></div><button id="swingBtn" class="hidden" aria-label="Schwerthieb">⚔</button></div>
 
   <div id="menu" class="overlay">
     <h1>⚔ VOKABEL-BURG ⚔</h1>

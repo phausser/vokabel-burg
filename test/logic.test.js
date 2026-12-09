@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion } = require('../logic.js');
+const { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, spellingVariants, makeQuestion, monsterCount, requeueWrong } = require('../logic.js');
 
 const SAMPLE = [
   'huge', 'riesig, sehr groß',
@@ -137,6 +137,27 @@ test('französische Schreibweise: typische Fehler kommen vor', () => {
   assert.ok(all('là-bas').has('la-bas'));
   assert.ok(all('ou').has('où'));
   assert.ok(all("C'est nul!").has("C'et nul!"));
+});
+
+test('monsterCount: erster Fehler 1, jeder weitere 2', () => {
+  assert.equal(monsterCount(1), 1);
+  assert.equal(monsterCount(2), 2);
+  assert.equal(monsterCount(5), 2);
+});
+
+test('requeueWrong hängt die aktuelle Vokabel ans Ende, auch mehrfach', () => {
+  const order = ['a', 'b', 'c'];
+  let idx = 1;
+  requeueWrong(order, idx);
+  idx += 1;
+  assert.deepEqual(order, ['a', 'b', 'c', 'b']);
+  assert.equal(order[idx], 'c');
+  idx = order.length - 1;
+  assert.equal(order[idx], 'b');
+  requeueWrong(order, idx);
+  idx += 1;
+  assert.equal(order[idx], 'b');
+  assert.deepEqual(order, ['a', 'b', 'c', 'b', 'b']);
 });
 
 test('vocabHash: gleiche Vokabeln gleicher Hash, Änderung anderer Hash', () => {

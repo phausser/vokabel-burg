@@ -4,11 +4,11 @@
 const XMAX = 8.5, ZN = -6.5, ZS = 6.5;
 const DOORS = [-6, -2, 2, 6];       // Türmitten (je 3 Blöcke breit, 4 hoch)
 const P_R = 0.4, P_SPEED = 5.5;
-const MAX_MONSTERS = 5;           // mehr Monster pro Fehler-Raum gibt es nicht
+const SCROLL_TIME = 4;            // Schriftrolle nach dem Kampf, in Sekunden
 const $ = id => document.getElementById(id);
 
 // ---------- Vokabeln ----------
-const { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, makeQuestion } = Logic;
+const { parsePairs, vocabHash, parseVocabularySource, shuffle, fmt, countOptions, makeQuestion, monsterCount, requeueWrong } = Logic;
 // Englisch kommt per <script> (globales `vocabulary`). Französisch wird als Text geladen und nur
 // ausgelesen, weil beide Dateien `const vocabulary` anlegen und sich sonst in die Quere kämen.
 const FR_URL = 'https://phausser.github.io/vokabeln/script/vocabulair-1.js';
@@ -515,30 +515,26 @@ let toastT = 0;
 let cameraPitch = 0.42;
 let pointerStart = null;
 let pausedAt = 0;      // > 0, solange die Beenden-Abfrage offen ist
-let bubble = null;     // { t, m } Sprechblase über einem Monster
+let parchment = null; // { t } Schriftrolle mit Frage und richtiger Antwort
 
 function setPrompt(t) { $('prompt').textContent = t; }
 function toast(text, color, t = 1.6) { const el = $('toast'); el.textContent = text; el.style.color = color; el.classList.remove('hidden'); toastT = t; }
-function showBubble(answer, monster) {
-  const el = $('bubble'); el.replaceChildren();
-  const bad = document.createElement('div'); bad.className = 'bad'; bad.textContent = 'Falsch!';
-  const hint = document.createElement('div'); hint.textContent = 'Richtig wäre: ';
-  const ans = document.createElement('span'); ans.className = 'ans'; ans.textContent = answer; hint.append(ans);
-  el.append(bad, hint);
-  bubble = { t: 4.5, m: monster };
-}
-function hideBubble() { bubble = null; $('bubble').classList.add('hidden'); }
-function placeBubble() {
-  if (!bubble || !G) return;
-  if (bubble.m.dying) bubble.m = G.monsters.find(m => !m.dying);
-  if (!bubble.m || bubble.t <= 0) return hideBubble();
-  const v = new THREE.Vector3(bubble.m.x, bubble.m.mesh.position.y + 0.55, bubble.m.z).project(camera);
-  const r = renderer.domElement.getBoundingClientRect(), el = $('bubble');
+function showScroll(prompt, answer) {
+  const el = $('scroll'); el.replaceChildren();
+  const left = document.createElement('div'); left.className = 'roll';
+  const sheet = document.createElement('div'); sheet.className = 'sheet';
+  const q = document.createElement('div'); q.className = 'q'; q.textContent = prompt;
+  const a = document.createElement('div'); a.className = 'a'; a.textContent = `Richtig: ${answer}`;
+  sheet.append(q, a);
+  const right = document.createElement('div'); right.className = 'roll';
+  el.append(left, sheet, right);
   el.classList.remove('hidden');
-  const half = el.offsetWidth / 2 + 4;
-  el.style.left = `${Math.max(half, Math.min(r.width - half, (v.x + 1) / 2 * r.width))}px`;
-  el.style.top = `${Math.max(el.offsetHeight + 18, (1 - v.y) / 2 * r.height)}px`;
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
+  parchment = { t: SCROLL_TIME };
 }
+function hideScroll() { parchment = null; $('scroll').classList.add('hidden'); }
 function openQuit() {
   if (pausedAt) return;
   pausedAt = performance.now(); target = null;
@@ -554,13 +550,13 @@ function closeQuit(quit) {
 function fade() { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = 0; }); }
 
 function newQuestion() {
-  if (G.idx >= G.total) { G.room = { golden: true, blocked: new Set() }; return; }
+  if (G.idx >= G.order.length) { G.room = { golden: true, blocked: new Set() }; return; }
   G.room = { ...makeQuestion(pairsFor(G.dir), G.order[G.idx], G.dir), blocked: new Set() };
 }
 function showQuestionRoom() {
   const R = G.room;
   if (R.golden) { buildRoom('golden'); setPrompt('🏆 Ab durch die goldene Tür!'); }
-  else { buildRoom('question', { ...R, prompt: `${G.idx + 1}/${G.total} · ${R.prompt}` }); setPrompt(R.prompt); }
+  else { buildRoom('question', { ...R, prompt: `${G.idx + 1}/${G.order.length} · ${R.prompt}` }); setPrompt(R.prompt); }
 }
 function clearMonsters() { if (G) for (const m of G.monsters) scene.remove(m.mesh); }
 
@@ -596,18 +592,19 @@ function enterDoorAfterOpening(i) {
     SFX.correct();
     G.idx++; newQuestion(); showQuestionRoom();
     Object.assign(player, { x: 0, z: 5.5, fx: 0, fz: -1 }); target = null;
-    toast(G.idx >= G.total ? 'Die goldene Tür wartet!' : 'Richtig!', '#7f7', 1);
+    toast(G.idx >= G.order.length ? 'Die goldene Tür wartet!' : 'Richtig!', '#7f7', 1);
   } else {
     SFX.wrong();
     G.errors++; R.blocked.add(i); G.wrongDoor = i;
+    G.review = { prompt: R.prompt, answer: R.answers[R.correct] };
+    requeueWrong(G.order, G.idx);
     G.monsters = [];
-    const count = Math.min(G.errors, MAX_MONSTERS);
+    const count = monsterCount(G.errors);
     for (let k = 0; k < count; k++) G.monsters.push({ mesh: makeMonster(), x: rnd(-7, 7), z: rnd(-5, 2), vx: 0, vz: 0, wander: 0, wa: 0, dash: 0, dashCd: rnd(1, 2), dying: 0, hop: rnd(0, 6) });
     mode = 'monster';
     buildRoom('monster', { signText: `Besiege ${count} Monster!`, locked: true });
     setPrompt(`⚔ Besiege ${count} Monster!`);
     Object.assign(player, { x: 0, z: 5.5, fx: 0, fz: -1 }); target = null;
-    showBubble(R.answers[R.correct], G.monsters[0]);
   }
 }
 function leaveMonsterRoom() {
@@ -615,12 +612,12 @@ function leaveMonsterRoom() {
   openDoor(0, enterNextRoom);
 }
 function enterNextRoom() {
-  fade(); clearMonsters(); G.monsters = []; hideBubble();
+  fade(); clearMonsters(); G.monsters = []; hideScroll();
   G.idx++;
   mode = 'room';
   newQuestion(); showQuestionRoom();
   Object.assign(player, { x: 0, z: 5.5, fx: 0, fz: -1 }); target = null;
-  toast(G.idx >= G.total ? 'Die goldene Tür wartet!' : 'Neue Frage!', '#7f7', 1);
+  toast(G.idx >= G.order.length ? 'Die goldene Tür wartet!' : 'Neue Frage!', '#7f7', 1);
 }
 function win() {
   SFX.win(); mode = 'won';
@@ -638,7 +635,7 @@ function update(dt) {
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.add('hidden');
   if (mode !== 'room' && mode !== 'monster') return;
   if (pausedAt) return;
-  if (bubble) bubble.t -= dt;
+  if (parchment && (parchment.t -= dt) <= 0) hideScroll();
   if (doorOpening) {
     doorOpening.progress += dt / 0.38;
     doorOpening.door.userData.pivot.rotation.y =
@@ -721,8 +718,10 @@ function updateMonsters(dt) {
 
 function swing() {
   if ((mode !== 'room' && mode !== 'monster') || player.swing > 0) return;
+  const closingScroll = !!parchment;
+  if (closingScroll) hideScroll();
   player.swing = 0.3; SFX.swing();
-  if (mode !== 'monster') return;
+  if (mode !== 'monster' || closingScroll) return;
   let killed = 0;
   for (const m of G.monsters) {
     if (m.dying) continue;
@@ -738,6 +737,7 @@ function swing() {
     if (!left) {
       SFX.unlock(); toast('Tür offen – zurück nach unten!', '#ffd84a');
       setPrompt('✔ Alle besiegt – zurück durch die Tür hinter dir!');
+      showScroll(G.review.prompt, G.review.answer);
       const b = roomGroup.userData.backBars; if (b) roomGroup.remove(b);
       const nextDoor = roomGroup.userData.nextDoor;
       if (nextDoor) nextDoor.visible = true;
@@ -823,7 +823,6 @@ function render(dt) {
   lookAt.lerp(camLook, k);
   camera.lookAt(lookAt);
   renderer.render(scene, camera);
-  placeBubble();
 }
 
 function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
@@ -941,7 +940,7 @@ $('startBtn').addEventListener('click', () => { if (pairsFor(selDir).length >= 4
 $('againBtn').addEventListener('click', showMenu);
 $('quitNo').addEventListener('click', () => closeQuit(false));
 $('quitYes').addEventListener('click', () => closeQuit(true));
-function showMenu() { hideBubble(); mode = 'menu'; $('end').classList.add('hidden'); $('menu').classList.remove('hidden'); setPrompt(''); renderMenu(); }
+function showMenu() { hideScroll(); mode = 'menu'; $('end').classList.add('hidden'); $('menu').classList.remove('hidden'); setPrompt(''); renderMenu(); }
 
 // Start: Hintergrund-Raum für das Menü
 buildRoom('golden'); setPrompt('');
